@@ -1,0 +1,44 @@
+# Blueprint for the free Render preview.
+# Free Postgres is deleted 30 days after creation. Do not put real cook documents in it.
+services:
+  - type: web
+    name: min-albait
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: "Min Al-Bait"
+      - key: APP_ENV
+        value: production
+      - key: APP_KEY
+        sync: false
+      - key: APP_LOCALE
+        value: ar
+      - key: APP_FALLBACK_LOCALE
+        value: en
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: min-albait-db
+          property: connectionString
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: cookie
+      - key: QUEUE_CONNECTION
+        value: sync
+
+databases:
+  - name: min-albait-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    databaseName: minalbait
+    ipAllowList: []

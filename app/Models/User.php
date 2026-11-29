@@ -11,12 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['phone', 'name', 'locale', 'is_active', 'no_show_count', 'phone_verified_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasPublicId, SoftDeletes;
+    use HasApiTokens, HasFactory, HasPublicId, SoftDeletes;
 
     public function getAuthPassword(): string
     {

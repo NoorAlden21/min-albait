@@ -3,6 +3,7 @@
 namespace App\Auth;
 
 use App\Contracts\SmsSender;
+use App\Enums\OtpPurpose;
 use App\Exceptions\ApiException;
 use App\Exceptions\OtpDeliveryException;
 use App\Models\OtpChallenge;
@@ -13,7 +14,7 @@ class OtpBroker
 {
     public function __construct(private SmsSender $sms) {}
 
-    public function send(string $phone, string $ip): void
+    public function send(string $phone, string $ip, OtpPurpose $purpose = OtpPurpose::Login): void
     {
         $this->throttle($phone, $ip);
 
@@ -21,6 +22,7 @@ class OtpBroker
 
         OtpChallenge::query()->create([
             'phone' => $phone,
+            'purpose' => $purpose,
             'code_hash' => $this->hash($code),
             'attempts' => 0,
             'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
@@ -29,7 +31,12 @@ class OtpBroker
         try {
             $this->sms->send($phone, $this->message($code));
         } catch (OtpDeliveryException $exception) {
-            OtpChallenge::query()->where('phone', $phone)->latest('id')->first()?->delete();
+            OtpChallenge::query()
+                ->where('phone', $phone)
+                ->where('purpose', $purpose->value)
+                ->latest('id')
+                ->first()
+                ?->delete();
             RateLimiter::clear('otp-gap:'.$phone);
 
             throw new ApiException($exception->status, $exception->errorCode, $exception->getMessage());
@@ -44,11 +51,12 @@ class OtpBroker
         return str_replace('{code}', $code, $template);
     }
 
-    public function verify(string $phone, string $code): void
+    public function verify(string $phone, string $code, OtpPurpose $purpose = OtpPurpose::Login): void
     {
-        $failure = DB::transaction(function () use ($phone, $code): ?ApiException {
+        $failure = DB::transaction(function () use ($phone, $code, $purpose): ?ApiException {
             $challenge = OtpChallenge::query()
                 ->where('phone', $phone)
+                ->where('purpose', $purpose->value)
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();

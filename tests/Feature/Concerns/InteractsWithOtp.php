@@ -10,12 +10,19 @@ trait InteractsWithOtp
 {
     protected RecordingSmsSender $sms;
 
-    protected function sendCode(string $phone): string
+    protected function bindSms(): RecordingSmsSender
     {
         if (! isset($this->sms)) {
             $this->sms = new RecordingSmsSender;
             $this->app->instance(SmsSender::class, $this->sms);
         }
+
+        return $this->sms;
+    }
+
+    protected function sendCode(string $phone): string
+    {
+        $this->bindSms();
 
         $this->postJson('/api/v1/auth/otp', ['phone' => $phone])->assertAccepted();
 

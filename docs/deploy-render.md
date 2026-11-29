@@ -1,73 +1,82 @@
 # Host من البيت on Render Free
 
-This is a preview host, not production. Render deletes a **free Postgres database 30 days after you create it**. The free web service sleeps after 15 minutes without a visit and takes about a minute to wake up. Uploaded files on the web service disk disappear when it sleeps.
+Create three separate resources in the dashboard. Do not use **New → Blueprint**. `render.yaml` is only a leftover from that attempt, and its empty `ipAllowList` blocks pgAdmin.
 
-The free setup does not use Redis. Cache lives in Postgres, sessions use a cookie, and queues run inside the web request (`sync`). A free Render Key Value instance forgets its data on restart.
+This is a preview. Render deletes a free Postgres database 30 days after you create it. The free web service sleeps after 15 minutes without a visit. A free Key Value instance forgets everything when it restarts. Uploaded files on the web service disk disappear when it sleeps.
 
-Both services must stay in **Frankfurt** so the web app can reach the database over Render's private network.
+Put the web service, Postgres, and Key Value in **Frankfurt**. The private network does not cross regions.
 
-## 1. Push the Docker files
+## 0. Remove the failed Blueprint
 
-The repo Render builds is https://github.com/NoorAlden21/min-albait. The `Dockerfile` and `render.yaml` have to be on `main` before the dashboard can see them.
+In the dashboard, open the `min-albait` Blueprint and delete it. If it asks about associated services, leave them unselected when the sync never created any. Deleting the Blueprint does not delete the GitHub repo.
 
-## 2. Create the services from the Blueprint
+## 1. Postgres
 
-1. Sign in at https://dashboard.render.com.
-2. Click **New**, then **Blueprint**.
-3. Connect GitHub if Render asks, and choose **NoorAlden21/min-albait**.
-4. Render reads `render.yaml`. Confirm:
-   - Web service `min-albait`, plan **Free**, region **Frankfurt**, runtime **Docker**.
-   - Database `min-albait-db`, plan **Free**, PostgreSQL **16**, region **Frankfurt**.
-5. Render asks for `APP_KEY`. On your machine, in this project, run:
+1. **New → Postgres**.
+2. Name `min-albait-db`. Database name `minalbait`. Region **Frankfurt**. PostgreSQL **16**. Instance type **Free**.
+3. After it is available, open **Access Control** and add source `0.0.0.0/0` so pgAdmin on your PC can connect. A home IP changes often. The database password is the lock, and this database is deleted in 30 days.
+4. From **Connect**, copy two different URLs:
+   - **Internal Database URL** for the Laravel web service.
+   - **External Database URL** for pgAdmin. Also copy Hostname, Port, Database, Username, and Password as separate fields.
 
-```bash
-php artisan key:generate --show
-```
+## 2. Key Value (Redis)
 
-Paste the whole `base64:...` value. Do not generate a new key later or existing cookies become unreadable.
+1. **New → Key Value**.
+2. Name `min-albait-redis`. Region **Frankfurt**. Plan **Free**. Maxmemory policy `allkeys-lru`.
+3. Copy the **Internal** URL. It looks like `redis://red-…:6379`.
+4. Leave external access off. The web service uses the private URL. pgAdmin does not connect to Redis.
 
-6. Click **Apply**.
+A free instance can hold one Key Value datastore per workspace, and a restart wipes it. Sessions stored there log people out when that happens. Jobs are not put in Redis: the free plan has no worker process to run them, so the web service uses `QUEUE_CONNECTION=sync`.
 
-The first deploy builds the image, then the container runs migrations and enables PostGIS. The first boot can take several minutes. Open the web service **Logs** and wait until Nginx is running. The URL looks like `https://min-albait.onrender.com`.
+## 3. Web service
 
-## 3. Check that it is alive
-
-1. Open `https://min-albait.onrender.com/up`. You want a plain success page, not a 500.
-2. Open `https://min-albait.onrender.com/`. You want the Laravel welcome page over HTTPS.
-3. On the web service, set **Health Check Path** to `/up` if the Blueprint did not already set it.
-
-## 4. What you will notice on the free plan
-
-- After 15 minutes of no visitors, the site sleeps. The next visit shows Render's loading page, then the app.
-- 750 free instance hours per workspace per month. A service that stays awake all month will be suspended. Sleeping hours do not count.
-- The database and everything in it, including kitchens and orders, is removed about 30 days after creation. Create a new free database before that if you are still prototyping, and point `DB_URL` at it.
-- The database does not accept connections from your laptop. The web service reaches it on the private network. That is what `ipAllowList: []` means.
-
-## 5. If the deploy fails
-
-- **`APP_KEY is not set`**: add the key from step 5 on the web service **Environment** page and redeploy.
-- **`extension "postgis" is not available`**: the database must be PostgreSQL 16, not an older major version. Free Postgres 16 can run `CREATE EXTENSION postgis`.
-- **Could not connect to the database**: the web service and the database are in different regions, or `DB_URL` is the external URL. Use the **Internal Database URL** from the database **Info** page, and keep both in Frankfurt.
-- **Port scan timeout**: the container must listen on Render's `PORT` (default 10000). The image already does this. Read the logs above the timeout; a failed migration exits before Nginx starts.
-
-## Manual path, if you skip the Blueprint
-
-1. **New → Postgres**. Name `min-albait-db`, region **Frankfurt**, PostgreSQL **16**, plan **Free**. Create it.
-2. **New → Web Service**. Connect the same GitHub repo, branch `main`.
-3. Runtime **Docker**. Plan **Free**. Region **Frankfurt**. Health check path `/up`.
-4. Environment variables:
+1. **New → Web Service**. Connect `NoorAlden21/min-albait`, branch `main`.
+2. Runtime **Docker**. Region **Frankfurt**. Plan **Free**. Health check path `/up`.
+3. Environment:
 
 | Key | Value |
 |---|---|
+| `APP_NAME` | `Min Al-Bait` |
 | `APP_ENV` | `production` |
-| `APP_KEY` | output of `php artisan key:generate --show` |
+| `APP_KEY` | `base64:WDnwHkw+8JgCPjkD2jQ7m3h8vnAk9tjCCjp2INxIFoc=` |
 | `APP_LOCALE` | `ar` |
+| `APP_FALLBACK_LOCALE` | `en` |
 | `LOG_CHANNEL` | `stderr` |
 | `LOG_LEVEL` | `info` |
 | `DB_CONNECTION` | `pgsql` |
-| `DB_URL` | Internal Database URL from the Postgres info page |
-| `CACHE_STORE` | `database` |
-| `SESSION_DRIVER` | `cookie` |
+| `DB_URL` | Internal Database URL |
+| `REDIS_CLIENT` | `phpredis` |
+| `REDIS_URL` | Internal Key Value URL |
+| `CACHE_STORE` | `redis` |
+| `SESSION_DRIVER` | `redis` |
 | `QUEUE_CONNECTION` | `sync` |
 
-Leave `APP_DEBUG` unset. The app already defaults to off. The word `false` in an environment variable is the string `"false"`, and PHP treats that string as true, which would turn debug mode on.
+Leave `APP_DEBUG` unset. The word `false` is the string `"false"`, and PHP treats that string as true.
+
+The image already includes the Redis PHP extension. On boot it migrates, enables PostGIS, and seeds settings.
+
+## 4. Check the site
+
+Wait until the logs show Nginx. Then open:
+
+- `https://min-albait.onrender.com/up`
+- `https://min-albait.onrender.com/`
+
+## 5. pgAdmin 4
+
+pgAdmin runs on your PC. It connects to the same Postgres database the web service uses. It does not sit between the app and the database.
+
+1. Register a server. Name it `Min Al-Bait`.
+2. Connection: paste Hostname, Port `5432`, Maintenance database `minalbait`, Username, and Password from the database **Connect** menu. Use those fields. The host box is not the full URL.
+3. SSL: SSL mode **Require**. Render rejects external connections without TLS.
+4. Save.
+
+Tables appear after the web service has booted and migrated. An empty database before that first boot is expected.
+
+## If the web service fails
+
+- **`APP_KEY is not set`**: set the key above and redeploy.
+- **`extension "postgis" is not available`**: the database must be PostgreSQL 16.
+- **Could not connect to the database**: `DB_URL` must be the Internal URL, and the web service and database must both be in Frankfurt.
+- **Redis connection refused**: `REDIS_URL` must be the Internal Key Value URL, and Key Value must be in Frankfurt.
+- **Port scan timeout**: a failed migration exits before Nginx starts. Read the logs above the timeout.

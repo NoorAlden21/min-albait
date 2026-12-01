@@ -23,7 +23,7 @@ class AdminKitchenController extends Controller
 
         $kitchens = Kitchen::query()
             ->where('status', $status)
-            ->with(['city', 'latestVerification', 'owner'])
+            ->with(['city', 'latestVerification', 'owner', 'cuisines'])
             ->orderBy('id')
             ->get();
 
@@ -62,7 +62,7 @@ class AdminKitchenController extends Controller
         $kitchen->unsetRelation('city');
         $kitchen->unsetRelation('latestVerification');
         $kitchen->unsetRelation('owner');
-        $kitchen->load(['city', 'latestVerification', 'owner']);
+        $kitchen->load(['city', 'latestVerification', 'owner', 'cuisines']);
 
         return new KitchenResource($kitchen);
     }

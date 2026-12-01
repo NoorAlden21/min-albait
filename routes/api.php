@@ -1,10 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminCuisineController;
+use App\Http\Controllers\Api\V1\AdminDishCategoryController;
 use App\Http\Controllers\Api\V1\AdminKitchenController;
 use App\Http\Controllers\Api\V1\AdminRoleController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CityController;
+use App\Http\Controllers\Api\V1\CuisineController;
+use App\Http\Controllers\Api\V1\DishCategoryController;
+use App\Http\Controllers\Api\V1\DishController;
 use App\Http\Controllers\Api\V1\KitchenController;
+use App\Http\Controllers\Api\V1\KitchenCuisineController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PhoneController;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +19,9 @@ Route::prefix('v1')->group(function (): void {
     Route::post('auth/otp', [AuthController::class, 'otp'])->name('auth.otp');
     Route::post('auth/verify', [AuthController::class, 'verify'])->name('auth.verify');
     Route::get('cities', [CityController::class, 'index'])->name('cities.index');
+    Route::get('dish-categories', [DishCategoryController::class, 'index'])->name('dish-categories.index');
+    Route::get('cuisines', [CuisineController::class, 'index'])->name('cuisines.index');
+    Route::get('kitchens/{publicId}/dishes', [DishController::class, 'kitchen'])->name('kitchens.dishes.index');
 
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [MeController::class, 'show'])->name('me.show');
@@ -28,12 +37,24 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('me/kitchen', [KitchenController::class, 'update'])->name('me.kitchen.update');
         Route::post('kitchens', [KitchenController::class, 'store'])->name('kitchens.store');
 
+        Route::middleware('role:cook')->group(function (): void {
+            Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');
+            Route::post('me/dishes', [DishController::class, 'store'])->name('me.dishes.store');
+            Route::patch('me/dishes/{publicId}', [DishController::class, 'update'])->name('me.dishes.update');
+            Route::delete('me/dishes/{publicId}', [DishController::class, 'destroy'])->name('me.dishes.destroy');
+            Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
+        });
+
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {
             Route::post('users/{publicId}/roles', [AdminRoleController::class, 'store'])->name('admin.roles.store');
             Route::delete('users/{publicId}/roles/{role}', [AdminRoleController::class, 'destroy'])->name('admin.roles.destroy');
             Route::get('kitchens', [AdminKitchenController::class, 'index'])->name('admin.kitchens.index');
             Route::post('kitchens/{publicId}/approve', [AdminKitchenController::class, 'approve'])->name('admin.kitchens.approve');
             Route::post('kitchens/{publicId}/reject', [AdminKitchenController::class, 'reject'])->name('admin.kitchens.reject');
+            Route::post('dish-categories', [AdminDishCategoryController::class, 'store'])->name('admin.dish-categories.store');
+            Route::patch('dish-categories/{publicId}', [AdminDishCategoryController::class, 'update'])->name('admin.dish-categories.update');
+            Route::post('cuisines', [AdminCuisineController::class, 'store'])->name('admin.cuisines.store');
+            Route::patch('cuisines/{publicId}', [AdminCuisineController::class, 'update'])->name('admin.cuisines.update');
         });
     });
 });

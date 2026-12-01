@@ -74,7 +74,7 @@ class KitchenController extends Controller
 
     private function resource(Kitchen $kitchen): KitchenResource
     {
-        $kitchen->load(['city', 'latestVerification']);
+        $kitchen->load(['city', 'latestVerification', 'cuisines']);
 
         return new KitchenResource($kitchen);
     }

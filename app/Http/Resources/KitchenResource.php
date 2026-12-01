@@ -23,6 +23,7 @@ class KitchenResource extends JsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'city' => new CityResource($this->city),
+            'cuisines' => CuisineResource::collection($this->cuisines->sortBy('name_ar')->values())->resolve(),
             'review' => $this->review(),
             'owner' => $this->whenLoaded('owner', fn (): array => [
                 'public_id' => $this->owner->public_id,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\AdminCuisineController;
 use App\Http\Controllers\Api\V1\AdminDishCategoryController;
 use App\Http\Controllers\Api\V1\AdminKitchenController;
@@ -36,6 +37,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/kitchen', [KitchenController::class, 'show'])->name('me.kitchen.show');
         Route::patch('me/kitchen', [KitchenController::class, 'update'])->name('me.kitchen.update');
         Route::post('kitchens', [KitchenController::class, 'store'])->name('kitchens.store');
+        Route::get('me/addresses', [AddressController::class, 'index'])->name('me.addresses.index');
+        Route::post('me/addresses', [AddressController::class, 'store'])->name('me.addresses.store');
+        Route::patch('me/addresses/{publicId}', [AddressController::class, 'update'])->name('me.addresses.update');
+        Route::delete('me/addresses/{publicId}', [AddressController::class, 'destroy'])->name('me.addresses.destroy');
 
         Route::middleware('role:cook')->group(function (): void {
             Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');

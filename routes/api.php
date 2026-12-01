@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\DishController;
 use App\Http\Controllers\Api\V1\KitchenController;
 use App\Http\Controllers\Api\V1\KitchenCuisineController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PhoneController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('me/addresses', [AddressController::class, 'store'])->name('me.addresses.store');
         Route::patch('me/addresses/{publicId}', [AddressController::class, 'update'])->name('me.addresses.update');
         Route::delete('me/addresses/{publicId}', [AddressController::class, 'destroy'])->name('me.addresses.destroy');
+        Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::get('me/orders', [OrderController::class, 'index'])->name('me.orders.index');
+        Route::get('me/orders/{publicId}', [OrderController::class, 'show'])->name('me.orders.show');
 
         Route::middleware('role:cook')->group(function (): void {
             Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');
@@ -48,6 +52,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('me/dishes/{publicId}', [DishController::class, 'update'])->name('me.dishes.update');
             Route::delete('me/dishes/{publicId}', [DishController::class, 'destroy'])->name('me.dishes.destroy');
             Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
+            Route::get('me/kitchen/orders', [OrderController::class, 'kitchen'])->name('me.kitchen.orders.index');
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {

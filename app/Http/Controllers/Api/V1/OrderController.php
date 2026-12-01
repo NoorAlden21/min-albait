@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\PlaceOrderRequest;
+use App\Http\Resources\OrderResource;
+use App\Menu\ApprovedKitchen;
+use App\Models\Order;
+use App\Models\User;
+use App\Orders\PlaceOrder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class OrderController extends Controller
+{
+    public function store(PlaceOrderRequest $request, PlaceOrder $orders): JsonResponse
+    {
+        $result = $orders->place($this->user($request), [
+            'client_request_id' => $request->validated('client_request_id'),
+            'kitchen_id' => $request->validated('kitchen_id'),
+            'address_id' => $request->validated('address_id'),
+            'customer_notes' => $request->validated('customer_notes'),
+            'items' => $request->validated('items'),
+        ]);
+
+        return $this->resource($result['order'])
+            ->response()
+            ->setStatusCode($result['created'] ? 201 : 200);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $orders = $this->user($request)->orders()
+            ->with(['items', 'kitchen', 'delivery'])
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json([
+            'data' => OrderResource::collection($orders)->resolve(),
+        ]);
+    }
+
+    public function show(Request $request, string $publicId): OrderResource
+    {
+        $order = $this->user($request)->orders()
+            ->with(['items', 'kitchen', 'delivery'])
+            ->where('public_id', $publicId)
+            ->first();
+
+        if ($order === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        return new OrderResource($order);
+    }
+
+    public function kitchen(Request $request, ApprovedKitchen $kitchens): JsonResponse
+    {
+        $kitchen = $kitchens->for($this->user($request), 'لا يمكن عرض الطلبات قبل اعتماد المطبخ.');
+        $orders = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->with(['items', 'kitchen', 'delivery', 'customer'])
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json([
+            'data' => OrderResource::collection($orders)->resolve(),
+        ]);
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            throw new ApiException(401, 'unauthenticated', 'غير مصرح.');
+        }
+
+        return $user;
+    }
+
+    private function resource(Order $order): OrderResource
+    {
+        $order->load(['items', 'kitchen', 'delivery']);
+
+        return new OrderResource($order);
+    }
+}

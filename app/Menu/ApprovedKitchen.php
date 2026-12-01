@@ -9,7 +9,7 @@ use App\Models\User;
 
 class ApprovedKitchen
 {
-    public function for(User $user): Kitchen
+    public function for(User $user, string $lockedMessage = 'لا يمكن تعديل قائمة الطعام قبل اعتماد المطبخ.'): Kitchen
     {
         $kitchen = $user->kitchen;
 
@@ -18,7 +18,7 @@ class ApprovedKitchen
         }
 
         if ($kitchen->status !== KitchenStatus::Approved) {
-            throw new ApiException(409, 'kitchen_not_approved', 'لا يمكن تعديل قائمة الطعام قبل اعتماد المطبخ.');
+            throw new ApiException(409, 'kitchen_not_approved', $lockedMessage);
         }
 
         return $kitchen;

@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\OrderItem;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class OrderResource extends JsonResource
+{
+    public static $wrap = null;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'public_id' => $this->public_id,
+            'client_request_id' => $this->client_request_id,
+            'order_number' => $this->order_number,
+            'status' => $this->status->value,
+            'payment_method' => $this->payment_method->value,
+            'subtotal' => $this->subtotal,
+            'discount' => $this->discount,
+            'kitchen_payable' => $this->kitchen_payable,
+            'delivery_fee' => $this->delivery_fee,
+            'total' => $this->total,
+            'customer_notes' => $this->customer_notes,
+            'placed_at' => $this->placed_at?->toJSON(),
+            'delivery' => [
+                'status' => $this->delivery?->status->value,
+            ],
+            'address' => $this->delivery_address_snapshot,
+            'kitchen' => [
+                'public_id' => $this->kitchen->public_id,
+                'name_ar' => $this->kitchen->name_ar,
+            ],
+            'items' => $this->items->map(fn (OrderItem $item): array => [
+                'name_ar' => $item->dish_name_snapshot,
+                'unit_price' => $item->unit_price,
+                'quantity' => $item->quantity,
+                'line_total' => $item->line_total,
+                'notes' => $item->notes,
+            ])->all(),
+            'customer' => $this->whenLoaded('customer', fn (): array => [
+                'public_id' => $this->customer->public_id,
+                'name' => $this->customer->name,
+                'phone' => $this->customer->phone,
+            ]),
+        ];
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,9 +10,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name_ar', 'name_en', 'is_active'])]
 class City extends Model
 {
-    public function districts(): HasMany
+    use HasPublicId;
+
+    public function kitchens(): HasMany
     {
-        return $this->hasMany(District::class);
+        return $this->hasMany(Kitchen::class);
+    }
+
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(Address::class);
     }
 
     public function deliveryFeeTiers(): HasMany

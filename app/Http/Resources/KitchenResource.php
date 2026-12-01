@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\KitchenVerification;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class KitchenResource extends JsonResource
+{
+    public static $wrap = null;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'public_id' => $this->public_id,
+            'name_ar' => $this->name_ar,
+            'bio_ar' => $this->bio_ar,
+            'status' => $this->status->value,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
+            'city' => new CityResource($this->city),
+            'review' => $this->review(),
+            'owner' => $this->whenLoaded('owner', fn (): array => [
+                'public_id' => $this->owner->public_id,
+                'phone' => $this->owner->phone,
+                'name' => $this->owner->name,
+            ]),
+        ];
+    }
+
+    /**
+     * @return array{result: string, notes: ?string}|null
+     */
+    private function review(): ?array
+    {
+        $review = $this->latestVerification;
+
+        if (! $review instanceof KitchenVerification) {
+            return null;
+        }
+
+        return [
+            'result' => $review->result->value,
+            'notes' => $review->notes,
+        ];
+    }
+}

@@ -14,7 +14,6 @@ use App\Models\City;
 use App\Models\Delivery;
 use App\Models\DeliveryFeeTier;
 use App\Models\Dish;
-use App\Models\District;
 use App\Models\Driver;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -34,12 +33,12 @@ class SchemaInvariantsTest extends TestCase
     public function test_signup_grants_customer_and_kitchen_creation_opens_a_zero_wallet(): void
     {
         $owner = User::factory()->create();
-        $district = $this->district();
+        $city = $this->city();
 
         $this->assertTrue($owner->hasRole(AppRole::Customer));
         $this->assertSame('1800', DB::table('app_settings')->where('key', 'default_commission_bps')->value('value'));
 
-        $kitchen = $this->kitchen($owner, $district);
+        $kitchen = $this->kitchen($owner, $city);
         $kitchen->load('wallet');
 
         $this->assertNotNull($kitchen->public_id);
@@ -187,12 +186,12 @@ class SchemaInvariantsTest extends TestCase
         $courier = User::factory()->create();
         Driver::create([
             'user_id' => $courier->id,
-            'city_id' => $kitchen->district->city_id,
+            'city_id' => $kitchen->city_id,
             'max_order_cash' => 20000,
         ]);
         Driver::create([
             'user_id' => $kitchen->owner_id,
-            'city_id' => $kitchen->district->city_id,
+            'city_id' => $kitchen->city_id,
         ]);
 
         Delivery::create([
@@ -222,31 +221,35 @@ class SchemaInvariantsTest extends TestCase
     public function test_one_default_address_and_active_fee_tiers_cannot_overlap(): void
     {
         $user = User::factory()->create();
-        $district = $this->district();
+        $city = $this->city();
 
         Address::create([
             'user_id' => $user->id,
-            'district_id' => $district->id,
+            'city_id' => $city->id,
             'street_text' => 'شارع بغداد',
+            'latitude' => 33.5138000,
+            'longitude' => 36.2765000,
             'is_default' => true,
         ]);
 
         $this->assertDatabaseRejects(fn () => Address::create([
             'user_id' => $user->id,
-            'district_id' => $district->id,
+            'city_id' => $city->id,
             'street_text' => 'المزة',
+            'latitude' => 33.5200000,
+            'longitude' => 36.2800000,
             'is_default' => true,
         ]), '23505');
 
         DeliveryFeeTier::create([
-            'city_id' => $district->city_id,
+            'city_id' => $city->id,
             'min_km' => 0,
             'max_km' => 2.5,
             'fee' => 1000,
         ]);
 
         DeliveryFeeTier::create([
-            'city_id' => $district->city_id,
+            'city_id' => $city->id,
             'min_km' => 2,
             'max_km' => 4,
             'fee' => 2000,
@@ -254,7 +257,7 @@ class SchemaInvariantsTest extends TestCase
         ]);
 
         $this->assertDatabaseRejects(fn () => DeliveryFeeTier::create([
-            'city_id' => $district->city_id,
+            'city_id' => $city->id,
             'min_km' => 2,
             'max_km' => 5,
             'fee' => 2500,
@@ -275,27 +278,20 @@ class SchemaInvariantsTest extends TestCase
         }
     }
 
-    private function district(): District
+    private function city(): City
     {
-        $city = City::create([
+        return City::create([
             'name_ar' => 'دمشق',
             'name_en' => 'Damascus',
             'is_active' => true,
         ]);
-
-        return District::create([
-            'city_id' => $city->id,
-            'name_ar' => 'المزة',
-            'center_latitude' => 33.5138000,
-            'center_longitude' => 36.2765000,
-        ]);
     }
 
-    private function kitchen(User $owner, District $district): Kitchen
+    private function kitchen(User $owner, City $city): Kitchen
     {
         return Kitchen::create([
             'owner_id' => $owner->id,
-            'district_id' => $district->id,
+            'city_id' => $city->id,
             'name_ar' => 'مطبخ الاختبار',
             'latitude' => 33.5138000,
             'longitude' => 36.2765000,
@@ -309,7 +305,7 @@ class SchemaInvariantsTest extends TestCase
     {
         $owner = User::factory()->create();
         $customer = User::factory()->create();
-        $kitchen = $this->kitchen($owner, $this->district());
+        $kitchen = $this->kitchen($owner, $this->city());
 
         return [$customer, $kitchen, $owner];
     }

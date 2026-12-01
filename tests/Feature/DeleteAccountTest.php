@@ -9,7 +9,6 @@ use App\Models\AuditLog;
 use App\Models\City;
 use App\Models\Delivery;
 use App\Models\Device;
-use App\Models\District;
 use App\Models\Driver;
 use App\Models\Kitchen;
 use App\Models\Order;
@@ -48,7 +47,7 @@ class DeleteAccountTest extends TestCase
 
         Kitchen::query()->create([
             'owner_id' => $owner->id,
-            'district_id' => $this->district()->id,
+            'city_id' => $this->city()->id,
             'name_ar' => 'مطبخ الاختبار',
             'latitude' => 33.5138000,
             'longitude' => 36.2765000,
@@ -66,12 +65,12 @@ class DeleteAccountTest extends TestCase
         $phone = '+963944000001';
         $token = $this->tokenFor($phone);
         $driverUser = User::query()->where('phone', $phone)->firstOrFail();
-        $district = $this->district();
+        $city = $this->city();
         $customer = User::factory()->create();
         $owner = User::factory()->create();
         $kitchen = Kitchen::query()->create([
             'owner_id' => $owner->id,
-            'district_id' => $district->id,
+            'city_id' => $city->id,
             'name_ar' => 'مطبخ الاختبار',
             'latitude' => 33.5138000,
             'longitude' => 36.2765000,
@@ -79,7 +78,7 @@ class DeleteAccountTest extends TestCase
         $order = $this->orderFor($customer, $kitchen);
         Driver::query()->create([
             'user_id' => $driverUser->id,
-            'city_id' => $district->city_id,
+            'city_id' => $city->id,
         ]);
         Delivery::query()->create([
             'order_id' => $order->id,
@@ -140,19 +139,12 @@ class DeleteAccountTest extends TestCase
         return $this->verifyCode($phone, $this->sendCode($phone))->assertOk()->json('token');
     }
 
-    private function district(): District
+    private function city(): City
     {
-        $city = City::query()->create([
+        return City::query()->create([
             'name_ar' => 'دمشق',
             'name_en' => 'Damascus',
             'is_active' => true,
-        ]);
-
-        return District::query()->create([
-            'city_id' => $city->id,
-            'name_ar' => 'المزة',
-            'center_latitude' => 33.5138000,
-            'center_longitude' => 36.2765000,
         ]);
     }
 
@@ -160,7 +152,7 @@ class DeleteAccountTest extends TestCase
     {
         $kitchen ??= Kitchen::query()->create([
             'owner_id' => User::factory()->create()->id,
-            'district_id' => $this->district()->id,
+            'city_id' => $this->city()->id,
             'name_ar' => 'مطبخ الاختبار',
             'latitude' => 33.5138000,
             'longitude' => 36.2765000,

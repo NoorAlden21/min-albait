@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 #[Fillable([
     'owner_id',
-    'district_id',
+    'city_id',
     'name_ar',
     'bio_ar',
     'latitude',
@@ -47,9 +47,9 @@ class Kitchen extends Model
         return $this->belongsTo(User::class, 'owner_id');
     }
 
-    public function district(): BelongsTo
+    public function city(): BelongsTo
     {
-        return $this->belongsTo(District::class);
+        return $this->belongsTo(City::class);
     }
 
     public function wallet(): HasOne
@@ -65,6 +65,11 @@ class Kitchen extends Model
     public function verifications(): HasMany
     {
         return $this->hasMany(KitchenVerification::class);
+    }
+
+    public function latestVerification(): HasOne
+    {
+        return $this->hasOne(KitchenVerification::class)->latestOfMany('id');
     }
 
     public function media(): HasMany

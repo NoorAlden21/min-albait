@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'user_id',
-    'district_id',
+    'city_id',
     'label',
     'street_text',
     'building_notes',
@@ -24,9 +24,9 @@ class Address extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function district(): BelongsTo
+    public function city(): BelongsTo
     {
-        return $this->belongsTo(District::class);
+        return $this->belongsTo(City::class);
     }
 
     public function orders(): HasMany

@@ -1,0 +1,288 @@
+<?php
+
+namespace App\Orders;
+
+use App\Enums\KitchenStatus;
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Exceptions\ApiException;
+use App\Models\Kitchen;
+use App\Models\KitchenWallet;
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Models\Promotion;
+use App\Models\PromotionRedemption;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class CookOrder
+{
+    public function accept(User $cook, string $publicId): Order
+    {
+        $kitchen = $this->kitchen($cook);
+        $order = $this->order($kitchen, $publicId);
+
+        return DB::transaction(function () use ($cook, $order): Order {
+            $locked = $this->lock($order);
+
+            if ($locked->status === OrderStatus::Accepted) {
+                return $locked;
+            }
+
+            if ($locked->status !== OrderStatus::Placed) {
+                throw new ApiException(409, 'order_not_placed', 'لا يمكن قبول الطلب في هذه الحالة.');
+            }
+
+            $wallet = $this->lockWallet($locked);
+            $kitchen = $this->freshKitchen($locked);
+
+            if ($kitchen->status !== KitchenStatus::Approved) {
+                throw new ApiException(409, 'kitchen_not_approved', 'لا يمكن قبول الطلب قبل اعتماد المطبخ.');
+            }
+
+            if (! $kitchen->is_open_now) {
+                throw new ApiException(409, 'kitchen_closed', 'المطبخ مغلق.');
+            }
+
+            $this->assertScheduled($kitchen, $locked);
+            $this->assertCapacity($kitchen);
+            $this->assertWallet($kitchen, $wallet, $locked);
+
+            $locked->status = OrderStatus::Accepted;
+            $locked->save();
+            $this->history($locked, $cook, null);
+
+            return $locked;
+        });
+    }
+
+    public function reject(User $cook, string $publicId, ?string $reason): Order
+    {
+        $kitchen = $this->kitchen($cook);
+        $order = $this->order($kitchen, $publicId);
+
+        return DB::transaction(function () use ($cook, $order, $reason): Order {
+            $locked = $this->lock($order);
+
+            if ($locked->status === OrderStatus::Rejected) {
+                return $locked;
+            }
+
+            if ($locked->status !== OrderStatus::Placed) {
+                throw new ApiException(409, 'order_not_placed', 'لا يمكن رفض الطلب في هذه الحالة.');
+            }
+
+            $locked->status = OrderStatus::Rejected;
+            $locked->save();
+            $this->releasePromotion($locked);
+            $this->history($locked, $cook, $reason);
+
+            return $locked;
+        });
+    }
+
+    public function advance(User $cook, string $publicId, OrderStatus $status): Order
+    {
+        $kitchen = $this->kitchen($cook);
+        $order = $this->order($kitchen, $publicId);
+
+        return DB::transaction(function () use ($cook, $order, $status): Order {
+            $locked = $this->lock($order);
+
+            if ($locked->status === $status) {
+                return $locked;
+            }
+
+            $next = match ($locked->status) {
+                OrderStatus::Accepted => OrderStatus::Preparing,
+                OrderStatus::Preparing => OrderStatus::ReadyForPickup,
+                default => null,
+            };
+
+            if ($next !== $status) {
+                throw new ApiException(409, 'order_status_invalid', 'لا يمكن تغيير حالة الطلب.');
+            }
+
+            $locked->status = $status;
+            $locked->save();
+            $this->history($locked, $cook, null);
+
+            return $locked;
+        });
+    }
+
+    private function kitchen(User $cook): Kitchen
+    {
+        $kitchen = $cook->kitchen;
+
+        if ($kitchen === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        return $kitchen;
+    }
+
+    private function order(Kitchen $kitchen, string $publicId): Order
+    {
+        $order = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->where('public_id', $publicId)
+            ->first();
+
+        if ($order === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        return $order;
+    }
+
+    private function lock(Order $order): Order
+    {
+        $locked = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+
+        if ($locked === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        return $locked;
+    }
+
+    private function lockWallet(Order $order): KitchenWallet
+    {
+        $wallet = KitchenWallet::query()
+            ->where('kitchen_id', $order->kitchen_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($wallet === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        return $wallet;
+    }
+
+    private function freshKitchen(Order $order): Kitchen
+    {
+        $kitchen = Kitchen::query()->find($order->kitchen_id);
+
+        if ($kitchen === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        return $kitchen;
+    }
+
+    private function assertScheduled(Kitchen $kitchen, Order $order): void
+    {
+        if ($order->order_type !== OrderType::Scheduled) {
+            return;
+        }
+
+        if (! $kitchen->accepts_preorders) {
+            throw new ApiException(409, 'preorders_closed', 'المطبخ لا يقبل الطلبات المجدولة.');
+        }
+
+        if ($kitchen->max_preorders_per_day === null || $order->scheduled_for === null) {
+            return;
+        }
+
+        $start = $order->scheduled_for->copy()->timezone('Asia/Damascus')->startOfDay()->utc();
+        $end = $start->copy()->addDay();
+        $taken = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->where('order_type', OrderType::Scheduled->value)
+            ->whereIn('status', $this->activeStatuses())
+            ->where('scheduled_for', '>=', $start)
+            ->where('scheduled_for', '<', $end)
+            ->count();
+
+        if ($taken >= $kitchen->max_preorders_per_day) {
+            throw new ApiException(409, 'preorder_limit', 'وصل المطبخ إلى حد الطلبات المجدولة لهذا اليوم.');
+        }
+    }
+
+    private function assertCapacity(Kitchen $kitchen): void
+    {
+        $active = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->whereIn('status', $this->activeStatuses())
+            ->count();
+
+        if ($active >= $kitchen->max_active_orders) {
+            throw new ApiException(409, 'kitchen_busy', 'المطبخ وصل إلى حد الطلبات النشطة.');
+        }
+    }
+
+    private function assertWallet(Kitchen $kitchen, KitchenWallet $wallet, Order $order): void
+    {
+        $reserved = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->whereIn('status', $this->activeStatuses())
+            ->sum('commission_amount');
+        $remaining = bcsub(
+            bcsub($this->money($wallet->balance), $this->money($reserved), 2),
+            $this->money($order->commission_amount),
+            2,
+        );
+
+        if (bccomp($remaining, $this->money($kitchen->min_wallet_balance), 2) === -1) {
+            throw new ApiException(409, 'wallet_short', 'رصيد المحفظة لا يكفي لقبول الطلب.');
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function activeStatuses(): array
+    {
+        return [
+            OrderStatus::Accepted->value,
+            OrderStatus::Preparing->value,
+            OrderStatus::ReadyForPickup->value,
+            OrderStatus::PickedUp->value,
+        ];
+    }
+
+    private function releasePromotion(Order $order): void
+    {
+        $redemption = PromotionRedemption::query()
+            ->where('order_id', $order->id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($redemption === null || $redemption->reversed_at !== null) {
+            return;
+        }
+
+        $redemption->reversed_at = now();
+        $redemption->save();
+
+        $promotion = Promotion::query()
+            ->whereKey($redemption->promotion_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($promotion !== null && $promotion->used_count > 0) {
+            $promotion->decrement('used_count');
+        }
+    }
+
+    private function history(Order $order, User $cook, ?string $reason): void
+    {
+        OrderStatusHistory::query()->create([
+            'order_id' => $order->id,
+            'status' => $order->status,
+            'changed_by' => $cook->id,
+            'reason' => $reason,
+        ]);
+    }
+
+    private function money(mixed $value): string
+    {
+        if (! is_numeric($value)) {
+            return '0.00';
+        }
+
+        return bcadd((string) $value, '0', 2);
+    }
+}

@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\OrderStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AdvanceOrderRequest;
 use App\Http\Requests\Api\V1\PlaceOrderRequest;
+use App\Http\Requests\Api\V1\RejectOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Menu\ApprovedKitchen;
 use App\Models\Order;
 use App\Models\User;
+use App\Orders\CookOrder;
 use App\Orders\PlaceOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +74,27 @@ class OrderController extends Controller
         ]);
     }
 
+    public function accept(Request $request, string $publicId, CookOrder $orders): OrderResource
+    {
+        return $this->cookResource($orders->accept($this->user($request), $publicId));
+    }
+
+    public function reject(RejectOrderRequest $request, string $publicId, CookOrder $orders): OrderResource
+    {
+        return $this->cookResource($orders->reject(
+            $this->user($request),
+            $publicId,
+            $request->validated('reason'),
+        ));
+    }
+
+    public function advance(AdvanceOrderRequest $request, string $publicId, CookOrder $orders): OrderResource
+    {
+        $status = OrderStatus::from($request->validated('status'));
+
+        return $this->cookResource($orders->advance($this->user($request), $publicId, $status));
+    }
+
     private function user(Request $request): User
     {
         $user = $request->user();
@@ -84,6 +109,13 @@ class OrderController extends Controller
     private function resource(Order $order): OrderResource
     {
         $order->load(['items', 'kitchen', 'delivery']);
+
+        return new OrderResource($order);
+    }
+
+    private function cookResource(Order $order): OrderResource
+    {
+        $order->load(['items', 'kitchen', 'delivery', 'customer']);
 
         return new OrderResource($order);
     }

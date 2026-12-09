@@ -53,6 +53,9 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('me/dishes/{publicId}', [DishController::class, 'destroy'])->name('me.dishes.destroy');
             Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
             Route::get('me/kitchen/orders', [OrderController::class, 'kitchen'])->name('me.kitchen.orders.index');
+            Route::post('me/kitchen/orders/{publicId}/accept', [OrderController::class, 'accept'])->name('me.kitchen.orders.accept');
+            Route::post('me/kitchen/orders/{publicId}/reject', [OrderController::class, 'reject'])->name('me.kitchen.orders.reject');
+            Route::post('me/kitchen/orders/{publicId}/status', [OrderController::class, 'advance'])->name('me.kitchen.orders.advance');
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {

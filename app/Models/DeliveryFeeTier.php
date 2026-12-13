@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['city_id', 'min_km', 'max_km', 'fee', 'is_active'])]
 class DeliveryFeeTier extends Model
 {
+    use HasPublicId;
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

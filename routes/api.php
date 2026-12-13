@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AddressController;
+use App\Http\Controllers\Api\V1\AdminCityController;
 use App\Http\Controllers\Api\V1\AdminCuisineController;
 use App\Http\Controllers\Api\V1\AdminDishCategoryController;
 use App\Http\Controllers\Api\V1\AdminKitchenController;
@@ -64,6 +65,12 @@ Route::prefix('v1')->group(function (): void {
             Route::get('kitchens', [AdminKitchenController::class, 'index'])->name('admin.kitchens.index');
             Route::post('kitchens/{publicId}/approve', [AdminKitchenController::class, 'approve'])->name('admin.kitchens.approve');
             Route::post('kitchens/{publicId}/reject', [AdminKitchenController::class, 'reject'])->name('admin.kitchens.reject');
+            Route::get('cities', [AdminCityController::class, 'index'])->name('admin.cities.index');
+            Route::post('cities', [AdminCityController::class, 'store'])->name('admin.cities.store');
+            Route::patch('cities/{publicId}', [AdminCityController::class, 'update'])->name('admin.cities.update');
+            Route::get('cities/{publicId}/fee-tiers', [AdminCityController::class, 'tiers'])->name('admin.cities.fee-tiers.index');
+            Route::post('cities/{publicId}/fee-tiers', [AdminCityController::class, 'storeTier'])->name('admin.cities.fee-tiers.store');
+            Route::patch('fee-tiers/{publicId}', [AdminCityController::class, 'updateTier'])->name('admin.fee-tiers.update');
             Route::post('dish-categories', [AdminDishCategoryController::class, 'store'])->name('admin.dish-categories.store');
             Route::patch('dish-categories/{publicId}', [AdminDishCategoryController::class, 'update'])->name('admin.dish-categories.update');
             Route::post('cuisines', [AdminCuisineController::class, 'store'])->name('admin.cuisines.store');

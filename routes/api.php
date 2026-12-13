@@ -53,6 +53,8 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('me/dishes/{publicId}', [DishController::class, 'update'])->name('me.dishes.update');
             Route::delete('me/dishes/{publicId}', [DishController::class, 'destroy'])->name('me.dishes.destroy');
             Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
+            Route::patch('me/kitchen/open', [KitchenController::class, 'open'])->name('me.kitchen.open');
+            Route::get('me/kitchen/wallet', [KitchenController::class, 'wallet'])->name('me.kitchen.wallet');
             Route::get('me/kitchen/orders', [OrderController::class, 'kitchen'])->name('me.kitchen.orders.index');
             Route::post('me/kitchen/orders/{publicId}/accept', [OrderController::class, 'accept'])->name('me.kitchen.orders.accept');
             Route::post('me/kitchen/orders/{publicId}/reject', [OrderController::class, 'reject'])->name('me.kitchen.orders.reject');
@@ -65,6 +67,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('kitchens', [AdminKitchenController::class, 'index'])->name('admin.kitchens.index');
             Route::post('kitchens/{publicId}/approve', [AdminKitchenController::class, 'approve'])->name('admin.kitchens.approve');
             Route::post('kitchens/{publicId}/reject', [AdminKitchenController::class, 'reject'])->name('admin.kitchens.reject');
+            Route::post('kitchens/{publicId}/topups', [AdminKitchenController::class, 'topup'])->name('admin.kitchens.topups.store');
             Route::get('cities', [AdminCityController::class, 'index'])->name('admin.cities.index');
             Route::post('cities', [AdminCityController::class, 'store'])->name('admin.cities.store');
             Route::patch('cities/{publicId}', [AdminCityController::class, 'update'])->name('admin.cities.update');

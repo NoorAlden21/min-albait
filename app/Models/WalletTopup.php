@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TopupStatus;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class WalletTopup extends Model
 {
+    use HasPublicId;
+
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(KitchenWallet::class, 'kitchen_id');

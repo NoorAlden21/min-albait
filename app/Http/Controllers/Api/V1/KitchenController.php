@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
+use App\Http\Requests\Api\V1\SetKitchenOpenRequest;
 use App\Http\Resources\KitchenResource;
+use App\Kitchens\SetKitchenOpen;
 use App\Kitchens\SubmitKitchen;
+use App\Menu\ApprovedKitchen;
 use App\Models\Kitchen;
+use App\Models\KitchenWallet;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +35,31 @@ class KitchenController extends Controller
         $kitchen = $kitchens->update($this->kitchen($this->owner($request)), $this->payload($request));
 
         return $this->resource($kitchen);
+    }
+
+    public function open(SetKitchenOpenRequest $request, ApprovedKitchen $kitchens, SetKitchenOpen $open): KitchenResource
+    {
+        $kitchen = $open->set(
+            $kitchens->for($this->owner($request), 'لا يمكن فتح المطبخ قبل اعتماده.'),
+            $request->boolean('is_open_now'),
+        );
+
+        return $this->resource($kitchen);
+    }
+
+    public function wallet(Request $request, ApprovedKitchen $kitchens): JsonResponse
+    {
+        $kitchen = $kitchens->for($this->owner($request), 'لا يمكن عرض المحفظة قبل اعتماد المطبخ.');
+        $wallet = $kitchen->wallet;
+
+        if (! $wallet instanceof KitchenWallet) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        return response()->json([
+            'balance' => $wallet->balance,
+            'currency' => $wallet->currency,
+        ]);
     }
 
     private function owner(Request $request): User

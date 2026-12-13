@@ -20,6 +20,7 @@ class KitchenResource extends JsonResource
             'name_ar' => $this->name_ar,
             'bio_ar' => $this->bio_ar,
             'status' => $this->status->value,
+            'is_open_now' => $this->is_open_now,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'city' => new CityResource($this->city),

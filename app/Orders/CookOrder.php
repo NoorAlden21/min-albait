@@ -17,12 +17,12 @@ use Illuminate\Support\Facades\DB;
 
 class CookOrder
 {
-    public function accept(User $cook, string $publicId): Order
+    public function accept(User $cook, string $publicId, ?int $prepMinutes = null): Order
     {
         $kitchen = $this->kitchen($cook);
         $order = $this->order($kitchen, $publicId);
 
-        return DB::transaction(function () use ($cook, $order): Order {
+        return DB::transaction(function () use ($cook, $order, $prepMinutes): Order {
             $locked = $this->lock($order);
 
             if ($locked->status === OrderStatus::Accepted) {
@@ -49,8 +49,42 @@ class CookOrder
             $this->assertWallet($kitchen, $wallet, $locked);
 
             $locked->status = OrderStatus::Accepted;
+            $locked->estimated_ready_at = $prepMinutes === null ? null : now()->addMinutes($prepMinutes);
             $locked->save();
             $this->history($locked, $cook, null);
+
+            return $locked;
+        });
+    }
+
+    public function cancel(User $customer, string $publicId, ?string $reason): Order
+    {
+        $order = Order::query()
+            ->where('customer_id', $customer->id)
+            ->where('public_id', $publicId)
+            ->first();
+
+        if ($order === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        return DB::transaction(function () use ($customer, $order, $reason): Order {
+            $locked = $this->lock($order);
+
+            if ($locked->status === OrderStatus::Cancelled) {
+                return $locked;
+            }
+
+            if ($locked->status !== OrderStatus::Placed) {
+                throw new ApiException(409, 'order_not_placed', 'لا يمكن إلغاء الطلب في هذه الحالة.');
+            }
+
+            $locked->status = OrderStatus::Cancelled;
+            $locked->cancelled_at = now();
+            $locked->cancelled_by = $customer->id;
+            $locked->save();
+            $this->releasePromotion($locked);
+            $this->history($locked, $customer, $reason);
 
             return $locked;
         });

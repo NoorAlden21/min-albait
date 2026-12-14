@@ -20,6 +20,7 @@ class UpdateDishRequest extends FormRequest
             'name_ar' => ['sometimes', 'string', 'max:200'],
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'price' => ['sometimes', 'integer', 'min:0'],
+            'prep_minutes' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1440'],
             'category_id' => ['sometimes', 'nullable', 'uuid'],
             'is_active' => ['sometimes', 'boolean'],
         ];

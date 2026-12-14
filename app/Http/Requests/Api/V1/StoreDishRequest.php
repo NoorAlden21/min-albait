@@ -20,6 +20,7 @@ class StoreDishRequest extends FormRequest
             'name_ar' => ['required', 'string', 'max:200'],
             'description_ar' => ['nullable', 'string', 'max:2000'],
             'price' => ['required', 'integer', 'min:0'],
+            'prep_minutes' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1440'],
             'category_id' => ['nullable', 'uuid'],
             'is_active' => ['sometimes', 'boolean'],
         ];

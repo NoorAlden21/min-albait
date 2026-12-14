@@ -10,7 +10,7 @@ use App\Models\Kitchen;
 class SaveDish
 {
     /**
-     * @param  array{name_ar: string, description_ar: ?string, price: float|int|string, category_id?: ?string, is_active?: bool}  $attributes
+     * @param  array{name_ar: string, description_ar: ?string, price: float|int|string, category_id?: ?string, prep_minutes?: ?int, is_active?: bool}  $attributes
      */
     public function create(Kitchen $kitchen, array $attributes): Dish
     {
@@ -20,6 +20,7 @@ class SaveDish
             'name_ar' => $attributes['name_ar'],
             'description_ar' => $attributes['description_ar'],
             'price' => $attributes['price'],
+            'prep_minutes' => $attributes['prep_minutes'] ?? null,
             'is_active' => $attributes['is_active'] ?? true,
         ]);
     }
@@ -39,6 +40,10 @@ class SaveDish
 
         if (array_key_exists('price', $attributes)) {
             $dish->price = $attributes['price'];
+        }
+
+        if (array_key_exists('prep_minutes', $attributes)) {
+            $dish->prep_minutes = $attributes['prep_minutes'];
         }
 
         if (array_key_exists('category_id', $attributes)) {

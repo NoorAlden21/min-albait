@@ -69,6 +69,8 @@ class MenuTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('name_ar', 'كبة')
             ->assertJsonPath('price', '8000.00')
+            ->assertJsonPath('prep_minutes', null)
+            ->assertJsonPath('image_url', null)
             ->assertJsonPath('is_active', true)
             ->assertJsonPath('category.public_id', $category->public_id);
 
@@ -95,6 +97,41 @@ class MenuTest extends TestCase
 
         $this->assertNotNull(Dish::withTrashed()->where('public_id', $created->json('public_id'))->first()?->deleted_at);
         $this->withToken($token)->getJson('/api/v1/me/dishes')->assertJsonCount(0, 'data');
+    }
+
+    public function test_saves_prep_minutes_and_ignores_an_image_url(): void
+    {
+        [$token, , $kitchen] = $this->cook();
+
+        $created = $this->withToken($token)->postJson('/api/v1/me/dishes', [
+            'name_ar' => 'كبة',
+            'price' => 8000,
+            'prep_minutes' => 25,
+            'image_url' => 'https://example.test/dish.jpg',
+        ])->assertCreated()
+            ->assertJsonPath('prep_minutes', 25)
+            ->assertJsonPath('image_url', null);
+
+        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+            ->assertOk()
+            ->assertJsonPath('data.0.prep_minutes', 25)
+            ->assertJsonPath('data.0.image_url', null);
+
+        $this->withToken($token)->patchJson('/api/v1/me/dishes/'.$created->json('public_id'), [
+            'prep_minutes' => null,
+            'image_url' => 'https://example.test/other.jpg',
+        ])->assertOk()
+            ->assertJsonPath('prep_minutes', null)
+            ->assertJsonPath('image_url', null);
+
+        $this->assertNull(Dish::query()->where('public_id', $created->json('public_id'))->firstOrFail()->image_url);
+
+        $this->withToken($token)->postJson('/api/v1/me/dishes', [
+            'name_ar' => 'كبة',
+            'price' => 8000,
+            'prep_minutes' => 1441,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['prep_minutes']);
     }
 
     public function test_returns_422_when_the_price_is_not_a_whole_pound(): void

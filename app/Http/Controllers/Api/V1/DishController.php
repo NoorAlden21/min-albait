@@ -59,6 +59,7 @@ class DishController extends Controller
             'name_ar',
             'description_ar',
             'price',
+            'prep_minutes',
             'category_id',
             'is_active',
         ]));
@@ -85,7 +86,7 @@ class DishController extends Controller
     }
 
     /**
-     * @return array{name_ar: string, description_ar: ?string, price: mixed, category_id?: ?string, is_active?: bool}
+     * @return array{name_ar: string, description_ar: ?string, price: mixed, category_id?: ?string, prep_minutes?: ?int, is_active?: bool}
      */
     private function payload(StoreDishRequest $request): array
     {
@@ -93,6 +94,7 @@ class DishController extends Controller
             'name_ar',
             'description_ar',
             'price',
+            'prep_minutes',
             'category_id',
             'is_active',
         ]);

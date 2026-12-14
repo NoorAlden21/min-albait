@@ -2,22 +2,51 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\KitchenStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
 use App\Http\Requests\Api\V1\SetKitchenOpenRequest;
 use App\Http\Resources\KitchenResource;
+use App\Http\Resources\PublicKitchenResource;
 use App\Kitchens\SetKitchenOpen;
 use App\Kitchens\SubmitKitchen;
 use App\Menu\ApprovedKitchen;
+use App\Models\City;
+use App\Models\Cuisine;
 use App\Models\Kitchen;
 use App\Models\KitchenWallet;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class KitchenController extends Controller
 {
+    public function catalog(Request $request): JsonResponse
+    {
+        $kitchens = $this->approvedKitchens();
+        $this->applyCatalogFilters($request, $kitchens);
+
+        return response()->json([
+            'data' => PublicKitchenResource::collection($kitchens->get())->resolve(),
+        ]);
+    }
+
+    public function catalogShow(string $publicId): PublicKitchenResource
+    {
+        $kitchen = $this->approvedKitchens()
+            ->where('public_id', $publicId)
+            ->first();
+
+        if ($kitchen === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        return new PublicKitchenResource($kitchen);
+    }
+
     public function show(Request $request): KitchenResource
     {
         return $this->resource($this->kitchen($this->owner($request)));
@@ -99,6 +128,68 @@ class KitchenController extends Controller
         }
 
         return $kitchen;
+    }
+
+    /**
+     * @return Builder<Kitchen>
+     */
+    private function approvedKitchens(): Builder
+    {
+        return Kitchen::query()
+            ->where('status', KitchenStatus::Approved)
+            ->with(['city', 'cuisines', 'owner'])
+            ->orderBy('name_ar')
+            ->orderBy('id');
+    }
+
+    /**
+     * @param  Builder<Kitchen>  $kitchens
+     */
+    private function applyCatalogFilters(Request $request, Builder $kitchens): void
+    {
+        $filters = $request->validate([
+            'city_id' => ['sometimes', 'uuid'],
+            'cuisine_id' => ['sometimes', 'uuid'],
+            'is_open_now' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
+        ]);
+
+        if (is_string($filters['city_id'] ?? null)) {
+            $kitchens->where('city_id', $this->activeCity($filters['city_id'])->id);
+        }
+
+        if (is_string($filters['cuisine_id'] ?? null)) {
+            $cuisineId = $this->cuisine($filters['cuisine_id'])->id;
+            $kitchens->whereHas('cuisines', fn ($query) => $query->whereKey($cuisineId));
+        }
+
+        if (is_string($filters['is_open_now'] ?? null)) {
+            $kitchens->where('is_open_now', in_array($filters['is_open_now'], ['1', 'true'], true));
+        }
+    }
+
+    private function cuisine(string $publicId): Cuisine
+    {
+        $cuisine = Cuisine::query()->where('public_id', $publicId)->first();
+
+        if ($cuisine === null) {
+            throw new ApiException(422, 'cuisine_unavailable', 'نوع الطعام غير متاح.');
+        }
+
+        return $cuisine;
+    }
+
+    private function activeCity(string $publicId): City
+    {
+        $city = City::query()
+            ->where('public_id', $publicId)
+            ->where('is_active', true)
+            ->first();
+
+        if ($city === null) {
+            throw new ApiException(422, 'city_unavailable', 'المدينة غير متاحة.');
+        }
+
+        return $city;
     }
 
     private function resource(Kitchen $kitchen): KitchenResource

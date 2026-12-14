@@ -27,6 +27,7 @@ class OrderResource extends JsonResource
             'delivery_fee' => $this->delivery_fee,
             'total' => $this->total,
             'customer_notes' => $this->customer_notes,
+            'estimated_ready_at' => $this->estimated_ready_at?->toJSON(),
             'placed_at' => $this->placed_at?->toJSON(),
             'delivery' => [
                 'status' => $this->delivery?->status->value,

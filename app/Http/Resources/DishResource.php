@@ -19,6 +19,8 @@ class DishResource extends JsonResource
             'name_ar' => $this->name_ar,
             'description_ar' => $this->description_ar,
             'price' => $this->price,
+            'prep_minutes' => $this->prep_minutes,
+            'image_url' => $this->image_url,
             'is_active' => $this->is_active,
             'category' => $this->category === null ? null : new DishCategoryResource($this->category),
         ];

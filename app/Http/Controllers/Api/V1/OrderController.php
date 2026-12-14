@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\OrderStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AcceptOrderRequest;
 use App\Http\Requests\Api\V1\AdvanceOrderRequest;
+use App\Http\Requests\Api\V1\CancelOrderRequest;
 use App\Http\Requests\Api\V1\PlaceOrderRequest;
 use App\Http\Requests\Api\V1\RejectOrderRequest;
 use App\Http\Resources\OrderResource;
@@ -60,6 +62,15 @@ class OrderController extends Controller
         return new OrderResource($order);
     }
 
+    public function cancel(CancelOrderRequest $request, string $publicId, CookOrder $orders): OrderResource
+    {
+        return $this->resource($orders->cancel(
+            $this->user($request),
+            $publicId,
+            $request->validated('reason'),
+        ));
+    }
+
     public function kitchen(Request $request, ApprovedKitchen $kitchens): JsonResponse
     {
         $kitchen = $kitchens->for($this->user($request), 'لا يمكن عرض الطلبات قبل اعتماد المطبخ.');
@@ -74,9 +85,15 @@ class OrderController extends Controller
         ]);
     }
 
-    public function accept(Request $request, string $publicId, CookOrder $orders): OrderResource
+    public function accept(AcceptOrderRequest $request, string $publicId, CookOrder $orders): OrderResource
     {
-        return $this->cookResource($orders->accept($this->user($request), $publicId));
+        $prepMinutes = $request->validated('prep_minutes');
+
+        return $this->cookResource($orders->accept(
+            $this->user($request),
+            $publicId,
+            is_numeric($prepMinutes) ? (int) $prepMinutes : null,
+        ));
     }
 
     public function reject(RejectOrderRequest $request, string $publicId, CookOrder $orders): OrderResource

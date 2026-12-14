@@ -24,7 +24,9 @@ Route::prefix('v1')->group(function (): void {
     Route::get('cities', [CityController::class, 'index'])->name('cities.index');
     Route::get('dish-categories', [DishCategoryController::class, 'index'])->name('dish-categories.index');
     Route::get('cuisines', [CuisineController::class, 'index'])->name('cuisines.index');
+    Route::get('kitchens', [KitchenController::class, 'catalog'])->name('kitchens.index');
     Route::get('kitchens/{publicId}/dishes', [DishController::class, 'kitchen'])->name('kitchens.dishes.index');
+    Route::get('kitchens/{publicId}', [KitchenController::class, 'catalogShow'])->name('kitchens.show');
 
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [MeController::class, 'show'])->name('me.show');
@@ -46,6 +48,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
         Route::get('me/orders', [OrderController::class, 'index'])->name('me.orders.index');
         Route::get('me/orders/{publicId}', [OrderController::class, 'show'])->name('me.orders.show');
+        Route::post('me/orders/{publicId}/cancel', [OrderController::class, 'cancel'])->name('me.orders.cancel');
 
         Route::middleware('role:cook')->group(function (): void {
             Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');

@@ -121,6 +121,7 @@ class CookOrderTest extends TestCase
         $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))
             ->assertOk()
             ->assertJsonPath('status', 'accepted')
+            ->assertJsonPath('estimated_ready_at', null)
             ->assertJsonPath('customer.phone', '+963944000001');
 
         $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))
@@ -137,6 +138,109 @@ class CookOrderTest extends TestCase
         $this->withToken($customerToken)->getJson('/api/v1/me/orders/'.$publicId)
             ->assertOk()
             ->assertJsonPath('status', 'accepted');
+    }
+
+    public function test_accept_sets_estimated_ready_at_from_prep_minutes_once(): void
+    {
+        $this->travelTo('2026-12-13 19:00:00');
+        [$customerToken, $cookToken, $kitchen, $dish] = $this->counter();
+        $publicId = $this->place($customerToken, $kitchen, $dish);
+        $this->open($kitchen);
+        $this->fund($kitchen, '10000');
+
+        $this->withToken($cookToken)->postJson($this->acceptUrl($publicId), [
+            'prep_minutes' => 30,
+        ])->assertOk()
+            ->assertJsonPath('status', 'accepted')
+            ->assertJsonPath('estimated_ready_at', '2026-12-13T19:30:00.000000Z');
+
+        $this->withToken($cookToken)->postJson($this->acceptUrl($publicId), [
+            'prep_minutes' => 90,
+        ])->assertOk()
+            ->assertJsonPath('estimated_ready_at', '2026-12-13T19:30:00.000000Z');
+
+        $order = Order::query()->where('public_id', $publicId)->firstOrFail();
+        $this->assertSame(1, OrderStatusHistory::query()
+            ->where('order_id', $order->id)
+            ->where('status', OrderStatus::Accepted)
+            ->count());
+
+        $this->withToken($customerToken)->getJson('/api/v1/me/orders/'.$publicId)
+            ->assertOk()
+            ->assertJsonPath('estimated_ready_at', '2026-12-13T19:30:00.000000Z');
+    }
+
+    public function test_customer_cancels_a_placed_order_and_releases_a_redemption(): void
+    {
+        [$customerToken, $cookToken, $kitchen, $dish] = $this->counter();
+        $publicId = $this->place($customerToken, $kitchen, $dish);
+        $order = Order::query()->where('public_id', $publicId)->firstOrFail();
+        $customer = User::query()->where('phone', '+963944000001')->firstOrFail();
+        $promotion = Promotion::query()->create([
+            'type' => PromoType::Fixed,
+            'value' => '1000',
+            'funded_by' => PromoFunder::Platform,
+            'starts_at' => now()->subHour(),
+            'used_count' => 1,
+        ]);
+        PromotionRedemption::query()->create([
+            'promotion_id' => $promotion->id,
+            'user_id' => $customer->id,
+            'order_id' => $order->id,
+            'discount_applied' => '1000.00',
+        ]);
+
+        $this->postJson('/api/v1/me/orders/'.$publicId.'/cancel')
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'unauthenticated');
+
+        $other = $this->tokenFor('+963944000099');
+        $this->withToken($other)->postJson('/api/v1/me/orders/'.$publicId.'/cancel')
+            ->assertNotFound()
+            ->assertJsonPath('code', 'order_not_found');
+
+        $this->withToken($customerToken)->postJson('/api/v1/me/orders/'.$publicId.'/cancel', [
+            'reason' => 'غيّرت رأيي',
+        ])->assertOk()
+            ->assertJsonPath('status', 'cancelled');
+
+        $this->withToken($customerToken)->postJson('/api/v1/me/orders/'.$publicId.'/cancel', [
+            'reason' => 'سبب آخر',
+        ])->assertOk()
+            ->assertJsonPath('status', 'cancelled');
+
+        $order->refresh();
+        $this->assertSame($customer->id, (int) $order->cancelled_by);
+        $this->assertNotNull($order->cancelled_at);
+        $this->assertSame(1, OrderStatusHistory::query()
+            ->where('order_id', $order->id)
+            ->where('status', OrderStatus::Cancelled)
+            ->where('reason', 'غيّرت رأيي')
+            ->count());
+        $this->assertNotNull($order->redemption()->firstOrFail()->reversed_at);
+        $this->assertSame(0, $promotion->fresh()->used_count);
+
+        $this->open($kitchen);
+        $this->fund($kitchen, '10000');
+        $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))
+            ->assertConflict()
+            ->assertJsonPath('code', 'order_not_placed');
+    }
+
+    public function test_returns_409_when_the_customer_cancels_after_accept(): void
+    {
+        [$customerToken, $cookToken, $kitchen, $dish] = $this->counter();
+        $publicId = $this->place($customerToken, $kitchen, $dish);
+        $this->open($kitchen);
+        $this->fund($kitchen, '10000');
+        $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))->assertOk();
+
+        $this->withToken($customerToken)->postJson('/api/v1/me/orders/'.$publicId.'/cancel')
+            ->assertConflict()
+            ->assertJsonPath('code', 'order_not_placed')
+            ->assertJsonPath('message', 'لا يمكن إلغاء الطلب في هذه الحالة.');
+
+        $this->assertSame(OrderStatus::Accepted, Order::query()->where('public_id', $publicId)->firstOrFail()->status);
     }
 
     public function test_returns_409_when_the_kitchen_is_at_its_active_cap(): void

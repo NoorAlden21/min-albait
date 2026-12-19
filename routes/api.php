@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\CuisineController;
 use App\Http\Controllers\Api\V1\DishCategoryController;
 use App\Http\Controllers\Api\V1\DishController;
+use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\KitchenController;
 use App\Http\Controllers\Api\V1\KitchenCuisineController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -62,6 +63,16 @@ Route::prefix('v1')->group(function (): void {
             Route::post('me/kitchen/orders/{publicId}/accept', [OrderController::class, 'accept'])->name('me.kitchen.orders.accept');
             Route::post('me/kitchen/orders/{publicId}/reject', [OrderController::class, 'reject'])->name('me.kitchen.orders.reject');
             Route::post('me/kitchen/orders/{publicId}/status', [OrderController::class, 'advance'])->name('me.kitchen.orders.advance');
+        });
+
+        Route::middleware('role:driver')->group(function (): void {
+            Route::get('me/driver', [DriverController::class, 'show'])->name('me.driver.show');
+            Route::post('me/driver', [DriverController::class, 'store'])->name('me.driver.store');
+            Route::patch('me/driver', [DriverController::class, 'update'])->name('me.driver.update');
+            Route::get('driver/orders', [DriverController::class, 'orders'])->name('driver.orders.index');
+            Route::post('driver/orders/{publicId}/claim', [DriverController::class, 'claim'])->name('driver.orders.claim');
+            Route::post('driver/orders/{publicId}/pickup', [DriverController::class, 'pickup'])->name('driver.orders.pickup');
+            Route::post('driver/orders/{publicId}/deliver', [DriverController::class, 'deliver'])->name('driver.orders.deliver');
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['order_id', 'dish_id', 'dish_name_snapshot', 'unit_price', 'quantity', 'line_total', 'notes'])]
+#[Fillable(['order_id', 'dish_id', 'dish_name_snapshot', 'unit_price', 'quantity', 'line_total', 'notes', 'image_path'])]
 class OrderItem extends Model
 {
     public $timestamps = false;
@@ -18,7 +18,7 @@ class OrderItem extends Model
 
     public function dish(): BelongsTo
     {
-        return $this->belongsTo(Dish::class);
+        return $this->belongsTo(Dish::class)->withTrashed();
     }
 
     /**

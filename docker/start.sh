@@ -30,6 +30,8 @@ mkdir -p \
 
 php artisan migrate --force --no-interaction
 php artisan db:seed --force --no-interaction
+php artisan storage:link --force --no-interaction
+mkdir -p storage/app/public/images
 php artisan config:cache
 php artisan view:cache
 

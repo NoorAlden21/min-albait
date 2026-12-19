@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Images\PublicImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,7 +21,7 @@ class DishResource extends JsonResource
             'description_ar' => $this->description_ar,
             'price' => $this->price,
             'prep_minutes' => $this->prep_minutes,
-            'image_url' => $this->image_url,
+            'image_url' => PublicImage::url($this->image_url),
             'is_active' => $this->is_active,
             'category' => $this->category === null ? null : new DishCategoryResource($this->category),
         ];

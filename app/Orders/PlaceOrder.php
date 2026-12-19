@@ -109,6 +109,7 @@ class PlaceOrder
                         'quantity' => $line['quantity'],
                         'line_total' => $line['line_total'],
                         'notes' => $line['notes'],
+                        'image_path' => $line['image_path'],
                     ]);
                 }
 
@@ -217,7 +218,7 @@ class PlaceOrder
 
     /**
      * @param  list<array{dish_id: string, quantity: int, notes?: ?string}>  $items
-     * @return list<array{dish_id: int, name_ar: string, unit_price: string, quantity: int, line_total: string, notes: ?string}>
+     * @return list<array{dish_id: int, name_ar: string, unit_price: string, quantity: int, line_total: string, notes: ?string, image_path: ?string}>
      */
     private function lines(Kitchen $kitchen, array $items): array
     {
@@ -253,6 +254,7 @@ class PlaceOrder
                 'quantity' => $item['quantity'],
                 'line_total' => $lineTotal,
                 'notes' => $item['notes'] ?? null,
+                'image_path' => $dish->image_url,
             ];
         }
 

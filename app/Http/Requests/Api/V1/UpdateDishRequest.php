@@ -23,6 +23,7 @@ class UpdateDishRequest extends FormRequest
             'prep_minutes' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1440'],
             'category_id' => ['sometimes', 'nullable', 'uuid'],
             'is_active' => ['sometimes', 'boolean'],
+            'photo' => ['sometimes', 'nullable', 'string'],
         ];
     }
 }

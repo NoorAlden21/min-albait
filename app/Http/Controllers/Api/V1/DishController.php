@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreDishRequest;
 use App\Http\Requests\Api\V1\UpdateDishRequest;
 use App\Http\Resources\DishResource;
+use App\Images\DishPhoto;
 use App\Menu\ApprovedKitchen;
 use App\Menu\SaveDish;
 use App\Models\Dish;
@@ -45,15 +46,21 @@ class DishController extends Controller
         ]);
     }
 
-    public function store(StoreDishRequest $request, ApprovedKitchen $kitchens, SaveDish $dishes): JsonResponse
+    public function store(StoreDishRequest $request, ApprovedKitchen $kitchens, SaveDish $dishes, DishPhoto $photos): JsonResponse
     {
+        $photo = $photos->prepare($request);
         $dish = $dishes->create($kitchens->for($this->owner($request)), $this->payload($request));
+
+        if ($photo['present']) {
+            $dish = $photos->apply($dish, $photo['bytes']);
+        }
 
         return $this->resource($dish)->response()->setStatusCode(201);
     }
 
-    public function update(UpdateDishRequest $request, string $publicId, ApprovedKitchen $kitchens, SaveDish $dishes): DishResource
+    public function update(UpdateDishRequest $request, string $publicId, ApprovedKitchen $kitchens, SaveDish $dishes, DishPhoto $photos): DishResource
     {
+        $photo = $photos->prepare($request);
         $kitchen = $kitchens->for($this->owner($request));
         $dish = $dishes->update($this->dish($kitchen, $publicId), $request->safe()->only([
             'name_ar',
@@ -63,6 +70,10 @@ class DishController extends Controller
             'category_id',
             'is_active',
         ]));
+
+        if ($photo['present']) {
+            $dish = $photos->apply($dish, $photo['bytes']);
+        }
 
         return $this->resource($dish);
     }

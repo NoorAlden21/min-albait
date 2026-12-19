@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\KitchenStatus;
+use App\Images\PublicImage;
 use App\Models\KitchenVerification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -21,6 +23,9 @@ class KitchenResource extends JsonResource
             'bio_ar' => $this->bio_ar,
             'status' => $this->status->value,
             'is_open_now' => $this->is_open_now,
+            'menu_photo_uploads' => $this->status === KitchenStatus::Approved,
+            'cover_url' => PublicImage::url($this->cover_path),
+            'portrait_url' => PublicImage::url($this->portrait_path),
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'city' => new CityResource($this->city),

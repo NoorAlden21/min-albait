@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Images\PublicImage;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -38,6 +39,8 @@ class OrderResource extends JsonResource
                 'name_ar' => $this->kitchen->name_ar,
             ],
             'items' => $this->items->map(fn (OrderItem $item): array => [
+                'dish_id' => $item->dish?->public_id,
+                'image_url' => PublicImage::url($item->image_path),
                 'name_ar' => $item->dish_name_snapshot,
                 'unit_price' => $item->unit_price,
                 'quantity' => $item->quantity,

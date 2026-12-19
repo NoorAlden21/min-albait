@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Images\PublicImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +20,8 @@ class PublicKitchenResource extends JsonResource
             'name_ar' => $this->name_ar,
             'bio_ar' => $this->bio_ar,
             'is_open_now' => $this->is_open_now,
+            'cover_url' => PublicImage::url($this->cover_path),
+            'portrait_url' => PublicImage::url($this->portrait_path),
             'rating_avg' => $this->rating_avg,
             'rating_count' => $this->rating_count,
             'latitude' => $this->latitude,

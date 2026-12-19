@@ -36,6 +36,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'min_wallet_balance',
     'rating_avg',
     'rating_count',
+    'cover_path',
+    'portrait_path',
 ])]
 #[Hidden(['location'])]
 class Kitchen extends Model

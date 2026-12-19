@@ -7,8 +7,10 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
 use App\Http\Requests\Api\V1\SetKitchenOpenRequest;
+use App\Http\Requests\Api\V1\UpdateKitchenPhotosRequest;
 use App\Http\Resources\KitchenResource;
 use App\Http\Resources\PublicKitchenResource;
+use App\Images\KitchenPhotos;
 use App\Kitchens\SetKitchenOpen;
 use App\Kitchens\SubmitKitchen;
 use App\Menu\ApprovedKitchen;
@@ -62,6 +64,16 @@ class KitchenController extends Controller
     public function update(KitchenApplicationRequest $request, SubmitKitchen $kitchens): KitchenResource
     {
         $kitchen = $kitchens->update($this->kitchen($this->owner($request)), $this->payload($request));
+
+        return $this->resource($kitchen);
+    }
+
+    public function photos(UpdateKitchenPhotosRequest $request, ApprovedKitchen $kitchens, KitchenPhotos $photos): KitchenResource
+    {
+        $kitchen = $photos->update(
+            $kitchens->for($this->owner($request), 'لا يمكن تعديل صور المطبخ قبل اعتماده.'),
+            $request,
+        );
 
         return $this->resource($kitchen);
     }

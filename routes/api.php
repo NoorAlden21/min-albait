@@ -56,6 +56,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('me/dishes/{publicId}', [DishController::class, 'update'])->name('me.dishes.update');
             Route::delete('me/dishes/{publicId}', [DishController::class, 'destroy'])->name('me.dishes.destroy');
             Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
+            Route::patch('me/kitchen/photos', [KitchenController::class, 'photos'])->name('me.kitchen.photos.update');
             Route::patch('me/kitchen/open', [KitchenController::class, 'open'])->name('me.kitchen.open');
             Route::get('me/kitchen/wallet', [KitchenController::class, 'wallet'])->name('me.kitchen.wallet');
             Route::get('me/kitchen/orders', [OrderController::class, 'kitchen'])->name('me.kitchen.orders.index');

@@ -23,8 +23,12 @@ RUN apt-get update \
         nginx \
         gettext-base \
         libpq-dev \
+        libjpeg62-turbo-dev \
+        libpng-dev \
+        libfreetype6-dev \
         unzip \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql bcmath opcache \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql bcmath opcache gd \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && apt-get purge -y --auto-remove $PHPIZE_DEPS \
@@ -32,6 +36,7 @@ RUN apt-get update \
     && rm -f /etc/nginx/sites-enabled/default
 
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/zz-uploads.ini
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/start.sh /usr/local/bin/start.sh
 

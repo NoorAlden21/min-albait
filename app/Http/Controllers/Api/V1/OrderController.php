@@ -39,7 +39,7 @@ class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $orders = $this->user($request)->orders()
-            ->with(['items', 'kitchen', 'delivery'])
+            ->with(['items.dish', 'kitchen', 'delivery'])
             ->orderByDesc('id')
             ->get();
 
@@ -51,7 +51,7 @@ class OrderController extends Controller
     public function show(Request $request, string $publicId): OrderResource
     {
         $order = $this->user($request)->orders()
-            ->with(['items', 'kitchen', 'delivery'])
+            ->with(['items.dish', 'kitchen', 'delivery'])
             ->where('public_id', $publicId)
             ->first();
 
@@ -76,7 +76,7 @@ class OrderController extends Controller
         $kitchen = $kitchens->for($this->user($request), 'لا يمكن عرض الطلبات قبل اعتماد المطبخ.');
         $orders = Order::query()
             ->where('kitchen_id', $kitchen->id)
-            ->with(['items', 'kitchen', 'delivery', 'customer'])
+            ->with(['items.dish', 'kitchen', 'delivery', 'customer'])
             ->orderByDesc('id')
             ->get();
 
@@ -125,14 +125,14 @@ class OrderController extends Controller
 
     private function resource(Order $order): OrderResource
     {
-        $order->load(['items', 'kitchen', 'delivery']);
+        $order->load(['items.dish', 'kitchen', 'delivery']);
 
         return new OrderResource($order);
     }
 
     private function cookResource(Order $order): OrderResource
     {
-        $order->load(['items', 'kitchen', 'delivery', 'customer']);
+        $order->load(['items.dish', 'kitchen', 'delivery', 'customer']);
 
         return new OrderResource($order);
     }

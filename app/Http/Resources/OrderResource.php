@@ -11,6 +11,15 @@ class OrderResource extends JsonResource
 {
     public static $wrap = null;
 
+    private bool $forCook = false;
+
+    public function forCook(): static
+    {
+        $this->forCook = true;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -27,6 +36,7 @@ class OrderResource extends JsonResource
             'kitchen_payable' => $this->kitchen_payable,
             'delivery_fee' => $this->delivery_fee,
             'total' => $this->total,
+            'commission_amount' => $this->when($this->forCook, $this->commission_amount),
             'customer_notes' => $this->customer_notes,
             'estimated_ready_at' => $this->estimated_ready_at?->toJSON(),
             'placed_at' => $this->placed_at?->toJSON(),

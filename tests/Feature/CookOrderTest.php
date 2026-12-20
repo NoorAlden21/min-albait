@@ -121,8 +121,13 @@ class CookOrderTest extends TestCase
         $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))
             ->assertOk()
             ->assertJsonPath('status', 'accepted')
+            ->assertJsonPath('commission_amount', '1440.00')
             ->assertJsonPath('estimated_ready_at', null)
             ->assertJsonPath('customer.phone', '+963944000001');
+
+        $this->withToken($cookToken)->getJson('/api/v1/me/kitchen/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.commission_amount', '1440.00');
 
         $this->withToken($cookToken)->postJson($this->acceptUrl($publicId))
             ->assertOk()
@@ -137,7 +142,8 @@ class CookOrderTest extends TestCase
 
         $this->withToken($customerToken)->getJson('/api/v1/me/orders/'.$publicId)
             ->assertOk()
-            ->assertJsonPath('status', 'accepted');
+            ->assertJsonPath('status', 'accepted')
+            ->assertJsonMissingPath('commission_amount');
     }
 
     public function test_accept_sets_estimated_ready_at_from_prep_minutes_once(): void

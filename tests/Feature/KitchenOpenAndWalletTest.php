@@ -97,7 +97,8 @@ class KitchenOpenAndWalletTest extends TestCase
         $this->withToken($cook)->getJson('/api/v1/me/kitchen/wallet')
             ->assertOk()
             ->assertJsonPath('balance', '5000.00')
-            ->assertJsonPath('currency', 'SYP');
+            ->assertJsonPath('currency', 'SYP')
+            ->assertJsonPath('reserved_commission', '0.00');
     }
 
     public function test_accept_requires_an_open_kitchen_and_a_balance_that_covers_the_commission(): void
@@ -159,7 +160,8 @@ class KitchenOpenAndWalletTest extends TestCase
 
         $this->withToken($cook)->getJson('/api/v1/me/kitchen/wallet')
             ->assertOk()
-            ->assertJsonPath('balance', '1500.00');
+            ->assertJsonPath('balance', '1500.00')
+            ->assertJsonPath('reserved_commission', '1440.00');
     }
 
     private function tokenFor(string $phone): string

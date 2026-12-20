@@ -81,7 +81,7 @@ class OrderController extends Controller
             ->get();
 
         return response()->json([
-            'data' => OrderResource::collection($orders)->resolve(),
+            'data' => $orders->map(fn (Order $order): array => (new OrderResource($order))->forCook()->resolve())->all(),
         ]);
     }
 
@@ -134,6 +134,6 @@ class OrderController extends Controller
     {
         $order->load(['items.dish', 'kitchen', 'delivery', 'customer']);
 
-        return new OrderResource($order);
+        return (new OrderResource($order))->forCook();
     }
 }

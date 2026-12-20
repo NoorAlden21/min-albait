@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\KitchenStatus;
+use App\Enums\OrderStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
@@ -18,6 +19,7 @@ use App\Models\City;
 use App\Models\Cuisine;
 use App\Models\Kitchen;
 use App\Models\KitchenWallet;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -100,7 +102,18 @@ class KitchenController extends Controller
         return response()->json([
             'balance' => $wallet->balance,
             'currency' => $wallet->currency,
+            'reserved_commission' => $this->reservedCommission($kitchen),
         ]);
+    }
+
+    private function reservedCommission(Kitchen $kitchen): string
+    {
+        $reserved = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->whereIn('status', OrderStatus::reservingCommission())
+            ->sum('commission_amount');
+
+        return bcadd(is_numeric($reserved) ? (string) $reserved : '0', '0', 2);
     }
 
     private function owner(Request $request): User

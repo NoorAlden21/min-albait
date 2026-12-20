@@ -269,12 +269,10 @@ class CookOrder
      */
     private function activeStatuses(): array
     {
-        return [
-            OrderStatus::Accepted->value,
-            OrderStatus::Preparing->value,
-            OrderStatus::ReadyForPickup->value,
-            OrderStatus::PickedUp->value,
-        ];
+        return array_map(
+            fn (OrderStatus $status): string => $status->value,
+            OrderStatus::reservingCommission(),
+        );
     }
 
     private function releasePromotion(Order $order): void

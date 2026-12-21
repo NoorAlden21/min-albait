@@ -57,7 +57,7 @@ class AdminKitchenController extends Controller
             'method' => $request->validated('method'),
             'reference' => $request->validated('reference'),
         ]);
-        $topup->load('wallet');
+        $topup->load(['wallet', 'paymentMethod']);
 
         return (new WalletTopupResource($topup))->response()->setStatusCode(201);
     }

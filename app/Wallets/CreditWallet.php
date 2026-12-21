@@ -54,7 +54,7 @@ class CreditWallet
                 return $topup;
             });
         } catch (QueryException $exception) {
-            if (($exception->errorInfo[0] ?? null) === '23505' && str_contains($exception->getMessage(), 'wallet_topups_confirmed_reference_unique')) {
+            if (($exception->errorInfo[0] ?? null) === '23505' && str_contains($exception->getMessage(), 'wallet_topups_open_reference_unique')) {
                 throw new ApiException(409, 'topup_reference_taken', 'مرجع التعبئة مستخدم.');
             }
 

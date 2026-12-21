@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'status',
     'confirmed_by',
     'confirmed_at',
+    'rejection_reason',
 ])]
 class WalletTopup extends Model
 {
@@ -27,6 +28,16 @@ class WalletTopup extends Model
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(KitchenWallet::class, 'kitchen_id');
+    }
+
+    public function kitchen(): BelongsTo
+    {
+        return $this->belongsTo(Kitchen::class);
+    }
+
+    public function paymentMethod(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class, 'method', 'code');
     }
 
     public function confirmer(): BelongsTo

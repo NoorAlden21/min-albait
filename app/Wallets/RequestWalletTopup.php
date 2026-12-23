@@ -3,6 +3,7 @@
 namespace App\Wallets;
 
 use App\Enums\TopupStatus;
+use App\Events\WalletTopupRequested;
 use App\Exceptions\ApiException;
 use App\Menu\ApprovedKitchen;
 use App\Models\PaymentMethod;
@@ -36,6 +37,8 @@ class RequestWalletTopup
         } catch (QueryException $exception) {
             $this->rethrowTakenReference($exception);
         }
+
+        WalletTopupRequested::dispatch($topup);
 
         return $topup->load(['wallet', 'paymentMethod']);
     }

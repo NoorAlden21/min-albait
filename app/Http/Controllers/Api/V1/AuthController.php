@@ -7,6 +7,7 @@ use App\Auth\OtpBroker;
 use App\Exceptions\ApiException;
 use App\Exceptions\InvalidPhoneNumber;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\LogoutRequest;
 use App\Http\Requests\Api\V1\StoreOtpRequest;
 use App\Http\Requests\Api\V1\VerifyOtpRequest;
 use App\Models\Device;
@@ -75,12 +76,24 @@ class AuthController extends Controller
         return response()->json($tokens->issue($user, is_string($platform) ? $platform : null));
     }
 
-    public function logout(Request $request): Response
+    public function logout(LogoutRequest $request): Response
     {
-        $token = $request->user()->currentAccessToken();
+        $user = $request->user();
+        $token = $user->currentAccessToken();
 
         if ($token instanceof PersonalAccessToken) {
             $token->delete();
+        }
+
+        $fcmToken = $request->validated('fcm_token');
+
+        if (is_string($fcmToken) && $fcmToken !== '') {
+            Device::query()
+                ->where('user_id', $user->id)
+                ->where('fcm_token', $fcmToken)
+                ->delete();
+        } else {
+            Device::query()->where('user_id', $user->id)->delete();
         }
 
         return response()->noContent();
@@ -88,7 +101,9 @@ class AuthController extends Controller
 
     public function logoutAll(Request $request): Response
     {
-        $request->user()->tokens()->delete();
+        $user = $request->user();
+        $user->tokens()->delete();
+        Device::query()->where('user_id', $user->id)->delete();
 
         return response()->noContent();
     }

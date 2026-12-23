@@ -5,6 +5,8 @@ namespace App\Wallets;
 use App\Enums\TopupStatus;
 use App\Enums\WalletTxDirection;
 use App\Enums\WalletTxKind;
+use App\Events\WalletTopupConfirmed;
+use App\Events\WalletTopupRejected;
 use App\Exceptions\ApiException;
 use App\Models\KitchenWallet;
 use App\Models\User;
@@ -45,7 +47,10 @@ class ReviewWalletTopup
                     'created_by' => $admin->id,
                 ]);
 
-                return $locked->load(['wallet', 'paymentMethod', 'kitchen']);
+                $confirmed = $locked->load(['wallet', 'paymentMethod', 'kitchen']);
+                WalletTopupConfirmed::dispatch($confirmed);
+
+                return $confirmed;
             });
         } catch (QueryException $exception) {
             $this->rethrowTakenReference($exception);
@@ -69,7 +74,10 @@ class ReviewWalletTopup
             $locked->rejection_reason = $reason;
             $locked->save();
 
-            return $locked->load(['wallet', 'paymentMethod', 'kitchen']);
+            $rejected = $locked->load(['wallet', 'paymentMethod', 'kitchen']);
+            WalletTopupRejected::dispatch($rejected);
+
+            return $rejected;
         });
     }
 

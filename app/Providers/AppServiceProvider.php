@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Contracts\SmsSender;
+use App\Listeners\WriteInboxNotification;
 use App\Sms\EvolutionWhatsAppSender;
 use App\Sms\LogSmsSender;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -39,5 +41,7 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
+
+        Event::subscribe(WriteInboxNotification::class);
     }
 }

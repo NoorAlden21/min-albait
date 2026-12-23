@@ -7,6 +7,7 @@ use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Events\OrderPlaced;
 use App\Exceptions\ApiException;
 use App\Models\Address;
 use App\Models\Delivery;
@@ -124,6 +125,8 @@ class PlaceOrder
                     'status' => DeliveryStatus::Unassigned,
                     'driver_earning' => $fee,
                 ]);
+
+                OrderPlaced::dispatch($order);
 
                 return ['order' => $order, 'created' => true];
             });

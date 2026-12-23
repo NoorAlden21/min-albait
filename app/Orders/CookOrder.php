@@ -5,6 +5,10 @@ namespace App\Orders;
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Events\OrderAccepted;
+use App\Events\OrderCancelled;
+use App\Events\OrderReadyForPickup;
+use App\Events\OrderRejected;
 use App\Exceptions\ApiException;
 use App\Models\Kitchen;
 use App\Models\KitchenWallet;
@@ -52,6 +56,7 @@ class CookOrder
             $locked->estimated_ready_at = $prepMinutes === null ? null : now()->addMinutes($prepMinutes);
             $locked->save();
             $this->history($locked, $cook, null);
+            OrderAccepted::dispatch($locked);
 
             return $locked;
         });
@@ -85,6 +90,7 @@ class CookOrder
             $locked->save();
             $this->releasePromotion($locked);
             $this->history($locked, $customer, $reason);
+            OrderCancelled::dispatch($locked);
 
             return $locked;
         });
@@ -110,6 +116,7 @@ class CookOrder
             $locked->save();
             $this->releasePromotion($locked);
             $this->history($locked, $cook, $reason);
+            OrderRejected::dispatch($locked);
 
             return $locked;
         });
@@ -140,6 +147,10 @@ class CookOrder
             $locked->status = $status;
             $locked->save();
             $this->history($locked, $cook, null);
+
+            if ($status === OrderStatus::ReadyForPickup) {
+                OrderReadyForPickup::dispatch($locked);
+            }
 
             return $locked;
         });

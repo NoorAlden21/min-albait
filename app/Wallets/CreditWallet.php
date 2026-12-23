@@ -5,6 +5,7 @@ namespace App\Wallets;
 use App\Enums\TopupStatus;
 use App\Enums\WalletTxDirection;
 use App\Enums\WalletTxKind;
+use App\Events\WalletTopupConfirmed;
 use App\Exceptions\ApiException;
 use App\Models\Kitchen;
 use App\Models\KitchenWallet;
@@ -50,6 +51,8 @@ class CreditWallet
                     'amount' => $attributes['amount'],
                     'created_by' => $admin->id,
                 ]);
+
+                WalletTopupConfirmed::dispatch($topup);
 
                 return $topup;
             });

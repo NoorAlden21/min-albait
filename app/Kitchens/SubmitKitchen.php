@@ -3,6 +3,7 @@
 namespace App\Kitchens;
 
 use App\Enums\KitchenStatus;
+use App\Events\KitchenSubmitted;
 use App\Exceptions\ApiException;
 use App\Models\City;
 use App\Models\Kitchen;
@@ -24,7 +25,7 @@ class SubmitKitchen
         }
 
         try {
-            return Kitchen::query()->create([
+            $kitchen = Kitchen::query()->create([
                 'owner_id' => $owner->id,
                 'city_id' => $city->id,
                 'name_ar' => $attributes['name_ar'],
@@ -33,6 +34,10 @@ class SubmitKitchen
                 'longitude' => $attributes['longitude'],
                 'status' => KitchenStatus::Pending,
             ]);
+
+            KitchenSubmitted::dispatch($kitchen);
+
+            return $kitchen;
         } catch (QueryException $exception) {
             if (($exception->errorInfo[0] ?? null) === '23505') {
                 throw new ApiException(409, 'kitchen_exists', 'لديك مطبخ بالفعل.');
@@ -66,11 +71,17 @@ class SubmitKitchen
             $locked->latitude = $attributes['latitude'];
             $locked->longitude = $attributes['longitude'];
 
-            if ($locked->status === KitchenStatus::Rejected) {
+            $resubmitted = $locked->status === KitchenStatus::Rejected;
+
+            if ($resubmitted) {
                 $locked->status = KitchenStatus::Pending;
             }
 
             $locked->save();
+
+            if ($resubmitted) {
+                KitchenSubmitted::dispatch($locked);
+            }
 
             return $locked;
         });

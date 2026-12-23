@@ -8,6 +8,8 @@ use App\Enums\KitchenStatus;
 use App\Enums\VerificationResult;
 use App\Enums\WalletTxDirection;
 use App\Enums\WalletTxKind;
+use App\Events\KitchenApproved;
+use App\Events\KitchenRejected;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Kitchen;
@@ -40,6 +42,7 @@ class ReviewKitchen
             $this->creditSignupBonus($locked, $admin);
             $this->verification($locked, $admin, VerificationResult::Passed, null);
             $this->audit($admin, $locked, 'kitchen.approved', null);
+            KitchenApproved::dispatch($locked);
 
             return $locked;
         });
@@ -63,6 +66,7 @@ class ReviewKitchen
 
             $this->verification($locked, $admin, VerificationResult::Failed, $notes);
             $this->audit($admin, $locked, 'kitchen.rejected', $notes);
+            KitchenRejected::dispatch($locked);
 
             return $locked;
         });

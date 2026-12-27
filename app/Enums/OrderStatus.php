@@ -28,4 +28,21 @@ enum OrderStatus: string
             self::PickedUp,
         ];
     }
+
+    /**
+     * Statuses a customer may report.
+     *
+     * @return list<self>
+     */
+    public static function reportable(): array
+    {
+        return [
+            self::Accepted,
+            self::Preparing,
+            self::ReadyForPickup,
+            self::PickedUp,
+            self::Delivered,
+            self::Failed,
+        ];
+    }
 }

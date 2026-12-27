@@ -12,6 +12,7 @@ enum NotificationType: string
     case OrderPickedUp = 'order.picked_up';
     case OrderDelivered = 'order.delivered';
     case ReviewRequested = 'review.requested';
+    case ReportOpened = 'report.opened';
     case KitchenSubmitted = 'kitchen.submitted';
     case KitchenApproved = 'kitchen.approved';
     case KitchenRejected = 'kitchen.rejected';

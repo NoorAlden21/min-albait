@@ -69,6 +69,11 @@ class OrderResource extends JsonResource
                 'comment' => $this->review->comment,
                 'created_at' => $this->review->created_at?->toJSON(),
             ]),
+            'report' => $this->whenLoaded('latestReport', fn (): ?array => $this->latestReport === null ? null : [
+                'public_id' => $this->latestReport->public_id,
+                'status' => $this->latestReport->status->value,
+                'category' => $this->latestReport->category,
+            ]),
         ];
     }
 }

@@ -111,6 +111,11 @@ class Order extends Model
         return $this->hasMany(Dispute::class);
     }
 
+    public function latestReport(): HasOne
+    {
+        return $this->hasOne(Dispute::class)->latestOfMany('id');
+    }
+
     public function cancelledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cancelled_by');

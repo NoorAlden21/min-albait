@@ -14,6 +14,7 @@ use App\Events\OrderPickedUp;
 use App\Events\OrderPlaced;
 use App\Events\OrderReadyForPickup;
 use App\Events\OrderRejected;
+use App\Events\ReportOpened;
 use App\Events\WalletTopupConfirmed;
 use App\Events\WalletTopupRejected;
 use App\Events\WalletTopupRequested;
@@ -37,6 +38,7 @@ class WriteInboxNotification
         $events->listen(OrderReadyForPickup::class, [self::class, 'orderReadyForPickup']);
         $events->listen(OrderPickedUp::class, [self::class, 'orderPickedUp']);
         $events->listen(OrderDelivered::class, [self::class, 'orderDelivered']);
+        $events->listen(ReportOpened::class, [self::class, 'reportOpened']);
         $events->listen(KitchenSubmitted::class, [self::class, 'kitchenSubmitted']);
         $events->listen(KitchenApproved::class, [self::class, 'kitchenApproved']);
         $events->listen(KitchenRejected::class, [self::class, 'kitchenRejected']);
@@ -172,6 +174,21 @@ class WriteInboxNotification
                 $this->orderData($event->order),
             );
         }
+    }
+
+    public function reportOpened(ReportOpened $event): void
+    {
+        $event->report->loadMissing('order');
+
+        $this->inbox->sendToAdmins(
+            NotificationType::ReportOpened,
+            'بلاغ جديد',
+            'وصلك بلاغ على الطلب '.$event->report->order?->order_number.'.',
+            [
+                'report_id' => $event->report->public_id,
+                'order_id' => $event->report->order?->public_id ?? '',
+            ],
+        );
     }
 
     public function kitchenSubmitted(KitchenSubmitted $event): void

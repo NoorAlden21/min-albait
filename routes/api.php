@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\V1\AdminCuisineController;
 use App\Http\Controllers\Api\V1\AdminDishCategoryController;
 use App\Http\Controllers\Api\V1\AdminKitchenController;
 use App\Http\Controllers\Api\V1\AdminPaymentMethodController;
+use App\Http\Controllers\Api\V1\AdminReportCategoryController;
+use App\Http\Controllers\Api\V1\AdminReportController;
 use App\Http\Controllers\Api\V1\AdminRoleController;
 use App\Http\Controllers\Api\V1\AdminTopupController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -23,6 +25,8 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentMethodController;
 use App\Http\Controllers\Api\V1\PhoneController;
+use App\Http\Controllers\Api\V1\ReportCategoryController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,6 +65,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/orders/{publicId}', [OrderController::class, 'show'])->name('me.orders.show');
         Route::post('me/orders/{publicId}/cancel', [OrderController::class, 'cancel'])->name('me.orders.cancel');
         Route::post('me/orders/{publicId}/review', [ReviewController::class, 'store'])->name('me.orders.review');
+        Route::get('report-categories', [ReportCategoryController::class, 'index'])->name('report-categories.index');
+        Route::post('me/orders/{publicId}/reports', [ReportController::class, 'store'])->name('me.orders.reports.store');
+        Route::get('me/reports', [ReportController::class, 'index'])->name('me.reports.index');
+        Route::get('me/reports/{publicId}', [ReportController::class, 'show'])->name('me.reports.show');
 
         Route::middleware('role:cook')->group(function (): void {
             Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');
@@ -115,6 +123,12 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('dish-categories/{publicId}', [AdminDishCategoryController::class, 'update'])->name('admin.dish-categories.update');
             Route::post('cuisines', [AdminCuisineController::class, 'store'])->name('admin.cuisines.store');
             Route::patch('cuisines/{publicId}', [AdminCuisineController::class, 'update'])->name('admin.cuisines.update');
+            Route::get('report-categories', [AdminReportCategoryController::class, 'index'])->name('admin.report-categories.index');
+            Route::post('report-categories', [AdminReportCategoryController::class, 'store'])->name('admin.report-categories.store');
+            Route::patch('report-categories/{publicId}', [AdminReportCategoryController::class, 'update'])->name('admin.report-categories.update');
+            Route::get('reports', [AdminReportController::class, 'index'])->name('admin.reports.index');
+            Route::get('reports/{publicId}', [AdminReportController::class, 'show'])->name('admin.reports.show');
+            Route::patch('reports/{publicId}', [AdminReportController::class, 'update'])->name('admin.reports.update');
         });
     });
 });

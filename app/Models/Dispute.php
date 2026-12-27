@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DisputeStatus;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'order_id',
     'raised_by',
+    'category_id',
     'category',
     'description',
     'status',
@@ -20,9 +22,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Dispute extends Model
 {
+    use HasPublicId;
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function categoryRecord(): BelongsTo
+    {
+        return $this->belongsTo(ReportCategory::class, 'category_id');
     }
 
     public function raiser(): BelongsTo

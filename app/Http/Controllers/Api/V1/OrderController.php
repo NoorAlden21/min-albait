@@ -39,7 +39,7 @@ class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $orders = $this->user($request)->orders()
-            ->with(['items.dish', 'kitchen', 'delivery', 'review'])
+            ->with(['items.dish', 'kitchen', 'delivery', 'review', 'latestReport'])
             ->orderByDesc('id')
             ->get();
 
@@ -51,7 +51,7 @@ class OrderController extends Controller
     public function show(Request $request, string $publicId): OrderResource
     {
         $order = $this->user($request)->orders()
-            ->with(['items.dish', 'kitchen', 'delivery', 'review'])
+            ->with(['items.dish', 'kitchen', 'delivery', 'review', 'latestReport'])
             ->where('public_id', $publicId)
             ->first();
 
@@ -125,7 +125,7 @@ class OrderController extends Controller
 
     private function resource(Order $order): OrderResource
     {
-        $order->load(['items.dish', 'kitchen', 'delivery', 'review']);
+        $order->load(['items.dish', 'kitchen', 'delivery', 'review', 'latestReport']);
 
         return new OrderResource($order);
     }

@@ -9,6 +9,8 @@ use App\Events\KitchenRejected;
 use App\Events\KitchenSubmitted;
 use App\Events\OrderAccepted;
 use App\Events\OrderCancelled;
+use App\Events\OrderDelivered;
+use App\Events\OrderPickedUp;
 use App\Events\OrderPlaced;
 use App\Events\OrderReadyForPickup;
 use App\Events\OrderRejected;
@@ -33,6 +35,8 @@ class WriteInboxNotification
         $events->listen(OrderAccepted::class, [self::class, 'orderAccepted']);
         $events->listen(OrderRejected::class, [self::class, 'orderRejected']);
         $events->listen(OrderReadyForPickup::class, [self::class, 'orderReadyForPickup']);
+        $events->listen(OrderPickedUp::class, [self::class, 'orderPickedUp']);
+        $events->listen(OrderDelivered::class, [self::class, 'orderDelivered']);
         $events->listen(KitchenSubmitted::class, [self::class, 'kitchenSubmitted']);
         $events->listen(KitchenApproved::class, [self::class, 'kitchenApproved']);
         $events->listen(KitchenRejected::class, [self::class, 'kitchenRejected']);
@@ -130,6 +134,34 @@ class WriteInboxNotification
         );
     }
 
+    public function orderPickedUp(OrderPickedUp $event): void
+    {
+        if ($event->order->status !== OrderStatus::PickedUp) {
+            return;
+        }
+
+        $this->notifyOrderParties(
+            $event->order,
+            NotificationType::OrderPickedUp,
+            'الطلب في الطريق',
+            'الطلب '.$event->order->order_number.' خرج للتوصيل.',
+        );
+    }
+
+    public function orderDelivered(OrderDelivered $event): void
+    {
+        if ($event->order->status !== OrderStatus::Delivered) {
+            return;
+        }
+
+        $this->notifyOrderParties(
+            $event->order,
+            NotificationType::OrderDelivered,
+            'تم توصيل الطلب',
+            'تم توصيل الطلب '.$event->order->order_number.'.',
+        );
+    }
+
     public function kitchenSubmitted(KitchenSubmitted $event): void
     {
         $this->inbox->sendToAdmins(
@@ -220,6 +252,21 @@ class WriteInboxNotification
             $reason,
             $this->topupData($event->topup),
         );
+    }
+
+    private function notifyOrderParties(Order $order, NotificationType $type, string $title, string $body): void
+    {
+        $customer = $order->customer;
+
+        if ($customer instanceof User) {
+            $this->inbox->send($customer, $type, $title, $body, $this->orderData($order));
+        }
+
+        $cook = $this->cook($order);
+
+        if ($cook !== null) {
+            $this->inbox->send($cook, $type, $title, $body, $this->orderData($order));
+        }
     }
 
     private function cook(Order $order): ?User

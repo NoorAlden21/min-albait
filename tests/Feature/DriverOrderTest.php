@@ -323,6 +323,7 @@ class DriverOrderTest extends TestCase
             'longitude' => 36.2765,
             'status' => KitchenStatus::Approved,
             'is_open_now' => true,
+            'delivery_mode' => 'platform',
         ]);
     }
 
@@ -331,7 +332,7 @@ class DriverOrderTest extends TestCase
         DeliveryFeeTier::query()->create([
             'city_id' => $kitchen->city_id,
             'min_km' => 0,
-            'max_km' => 10,
+            'max_km' => 8,
             'fee' => 1500,
         ]);
     }

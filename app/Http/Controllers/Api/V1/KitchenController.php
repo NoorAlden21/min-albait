@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\DeliveryMode;
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
+use App\Http\Requests\Api\V1\SetKitchenDeliveryRequest;
 use App\Http\Requests\Api\V1\SetKitchenOpenRequest;
 use App\Http\Requests\Api\V1\UpdateKitchenPhotosRequest;
 use App\Http\Resources\KitchenResource;
 use App\Http\Resources\PublicKitchenResource;
 use App\Images\KitchenPhotos;
+use App\Kitchens\SetKitchenDelivery;
 use App\Kitchens\SetKitchenOpen;
 use App\Kitchens\SubmitKitchen;
 use App\Menu\ApprovedKitchen;
@@ -21,6 +24,7 @@ use App\Models\Kitchen;
 use App\Models\KitchenWallet;
 use App\Models\Order;
 use App\Models\User;
+use App\Orders\QuoteDelivery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,17 +32,22 @@ use Illuminate\Validation\Rule;
 
 class KitchenController extends Controller
 {
-    public function catalog(Request $request): JsonResponse
+    public function catalog(Request $request, QuoteDelivery $quotes): JsonResponse
     {
+        $address = $quotes->defaultAddress($this->owner($request));
         $kitchens = $this->approvedKitchens();
         $this->applyCatalogFilters($request, $kitchens);
 
+        $visible = $kitchens->get()
+            ->filter(fn (Kitchen $kitchen): bool => $kitchen->city_id === $address->city_id && $quotes->withinRange($kitchen, $address))
+            ->values();
+
         return response()->json([
-            'data' => PublicKitchenResource::collection($kitchens->get())->resolve(),
+            'data' => PublicKitchenResource::collection($visible)->resolve(),
         ]);
     }
 
-    public function catalogShow(string $publicId): PublicKitchenResource
+    public function catalogShow(Request $request, string $publicId, QuoteDelivery $quotes): PublicKitchenResource
     {
         $kitchen = $this->approvedKitchens()
             ->where('public_id', $publicId)
@@ -47,6 +56,14 @@ class KitchenController extends Controller
         if ($kitchen === null) {
             throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
         }
+
+        $address = $quotes->defaultAddress($this->owner($request));
+
+        if ($kitchen->city_id !== $address->city_id || ! $quotes->withinRange($kitchen, $address)) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        $kitchen->setAttribute('delivery_fee', $quotes->quote($kitchen, $address)['fee']);
 
         return new PublicKitchenResource($kitchen);
     }
@@ -85,6 +102,16 @@ class KitchenController extends Controller
         $kitchen = $open->set(
             $kitchens->for($this->owner($request), 'لا يمكن فتح المطبخ قبل اعتماده.'),
             $request->boolean('is_open_now'),
+        );
+
+        return $this->resource($kitchen);
+    }
+
+    public function delivery(SetKitchenDeliveryRequest $request, ApprovedKitchen $kitchens, SetKitchenDelivery $delivery): KitchenResource
+    {
+        $kitchen = $delivery->set(
+            $kitchens->for($this->owner($request), 'لا يمكن تغيير التوصيل قبل اعتماد المطبخ.'),
+            DeliveryMode::from($request->validated('delivery_mode')),
         );
 
         return $this->resource($kitchen);

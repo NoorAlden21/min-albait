@@ -141,7 +141,7 @@ class NotificationTest extends TestCase
         DeliveryFeeTier::query()->create([
             'city_id' => $kitchen->city_id,
             'min_km' => 0,
-            'max_km' => 10,
+            'max_km' => 8,
             'fee' => 1500,
         ]);
         $dish = Dish::query()->create([

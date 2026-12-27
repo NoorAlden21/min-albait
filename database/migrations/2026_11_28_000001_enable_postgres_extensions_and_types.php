@@ -33,6 +33,7 @@ return new class extends Migration
             DROP TYPE IF EXISTS wallet_tx_kind;
             DROP TYPE IF EXISTS topup_status;
             DROP TYPE IF EXISTS failure_liability;
+            DROP TYPE IF EXISTS delivery_mode;
             DROP TYPE IF EXISTS delivery_status;
             DROP TYPE IF EXISTS payment_method;
             DROP TYPE IF EXISTS order_status;
@@ -94,6 +95,7 @@ return new class extends Migration
             DROP TYPE IF EXISTS wallet_tx_kind;
             DROP TYPE IF EXISTS topup_status;
             DROP TYPE IF EXISTS failure_liability;
+            DROP TYPE IF EXISTS delivery_mode;
             DROP TYPE IF EXISTS delivery_status;
             DROP TYPE IF EXISTS payment_method;
             DROP TYPE IF EXISTS order_status;

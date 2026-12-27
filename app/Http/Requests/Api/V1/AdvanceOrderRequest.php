@@ -22,6 +22,8 @@ class AdvanceOrderRequest extends FormRequest
             'status' => ['required', Rule::in([
                 OrderStatus::Preparing->value,
                 OrderStatus::ReadyForPickup->value,
+                OrderStatus::PickedUp->value,
+                OrderStatus::Delivered->value,
             ])],
         ];
     }

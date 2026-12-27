@@ -23,6 +23,7 @@ class KitchenResource extends JsonResource
             'bio_ar' => $this->bio_ar,
             'status' => $this->status->value,
             'is_open_now' => $this->is_open_now,
+            'delivery_mode' => $this->delivery_mode->value,
             'menu_photo_uploads' => $this->status === KitchenStatus::Approved,
             'cover_url' => PublicImage::url($this->cover_path),
             'portrait_url' => PublicImage::url($this->portrait_path),

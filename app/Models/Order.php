@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryMode;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
     'order_type',
     'scheduled_for',
     'status',
+    'delivery_mode',
     'payment_method',
     'currency',
     'subtotal',
@@ -124,6 +126,7 @@ class Order extends Model
             'order_type' => OrderType::class,
             'scheduled_for' => 'datetime',
             'status' => OrderStatus::class,
+            'delivery_mode' => DeliveryMode::class,
             'payment_method' => PaymentMethod::class,
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',

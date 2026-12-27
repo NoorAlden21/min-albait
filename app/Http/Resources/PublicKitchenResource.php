@@ -26,6 +26,7 @@ class PublicKitchenResource extends JsonResource
             'rating_count' => $this->rating_count,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
+            'delivery_fee' => $this->when(isset($this->delivery_fee), $this->delivery_fee),
             'cook' => [
                 'name' => $this->owner?->name,
             ],

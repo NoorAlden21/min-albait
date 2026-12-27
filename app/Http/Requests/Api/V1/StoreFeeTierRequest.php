@@ -17,8 +17,8 @@ class StoreFeeTierRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'min_km' => ['required', 'numeric', 'min:0', 'max:999.99'],
-            'max_km' => ['required', 'numeric', 'gt:min_km', 'max:999.99'],
+            'min_km' => ['required', 'numeric', 'min:0', 'max:8'],
+            'max_km' => ['required', 'numeric', 'gt:min_km', 'max:8'],
             'fee' => ['required', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ];

@@ -56,6 +56,10 @@ class SaveFeeTier
         if (bccomp($this->kilometers($min), $this->kilometers($max), 2) >= 0) {
             throw new ApiException(422, 'fee_tier_range', 'النطاق غير صالح.');
         }
+
+        if (bccomp($this->kilometers($max), '8.00', 2) === 1) {
+            throw new ApiException(422, 'fee_tier_range', 'النطاق غير صالح.');
+        }
     }
 
     private function kilometers(mixed $value): string

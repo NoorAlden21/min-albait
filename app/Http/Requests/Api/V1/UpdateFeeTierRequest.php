@@ -18,8 +18,8 @@ class UpdateFeeTierRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'min_km' => ['sometimes', 'numeric', 'min:0', 'max:999.99'],
-            'max_km' => ['sometimes', 'numeric', 'max:999.99', Rule::when($this->exists('min_km'), ['gt:min_km'])],
+            'min_km' => ['sometimes', 'numeric', 'min:0', 'max:8'],
+            'max_km' => ['sometimes', 'numeric', 'max:8', Rule::when($this->exists('min_km'), ['gt:min_km'])],
             'fee' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ];

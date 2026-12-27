@@ -2,14 +2,19 @@
 
 namespace App\Orders;
 
+use App\Enums\DeliveryMode;
+use App\Enums\DeliveryStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Events\OrderAccepted;
 use App\Events\OrderCancelled;
+use App\Events\OrderDelivered;
+use App\Events\OrderPickedUp;
 use App\Events\OrderReadyForPickup;
 use App\Events\OrderRejected;
 use App\Exceptions\ApiException;
+use App\Models\Delivery;
 use App\Models\Kitchen;
 use App\Models\KitchenWallet;
 use App\Models\Order;
@@ -21,6 +26,8 @@ use Illuminate\Support\Facades\DB;
 
 class CookOrder
 {
+    public function __construct(private SettleDeliveredOrder $settlements) {}
+
     public function accept(User $cook, string $publicId, ?int $prepMinutes = null): Order
     {
         $kitchen = $this->kitchen($cook);
@@ -53,6 +60,7 @@ class CookOrder
             $this->assertWallet($kitchen, $wallet, $locked);
 
             $locked->status = OrderStatus::Accepted;
+            $locked->delivery_mode = $kitchen->delivery_mode ?? DeliveryMode::Kitchen;
             $locked->estimated_ready_at = $prepMinutes === null ? null : now()->addMinutes($prepMinutes);
             $locked->save();
             $this->history($locked, $cook, null);
@@ -134,14 +142,26 @@ class CookOrder
                 return $locked;
             }
 
+            $kitchenDelivery = ($locked->delivery_mode ?? DeliveryMode::Kitchen) === DeliveryMode::Kitchen;
+
             $next = match ($locked->status) {
                 OrderStatus::Accepted => OrderStatus::Preparing,
                 OrderStatus::Preparing => OrderStatus::ReadyForPickup,
+                OrderStatus::ReadyForPickup => $kitchenDelivery ? OrderStatus::PickedUp : null,
+                OrderStatus::PickedUp => $kitchenDelivery ? OrderStatus::Delivered : null,
                 default => null,
             };
 
             if ($next !== $status) {
                 throw new ApiException(409, 'order_status_invalid', 'لا يمكن تغيير حالة الطلب.');
+            }
+
+            if ($status === OrderStatus::PickedUp) {
+                $this->markPickedUp($locked);
+            }
+
+            if ($status === OrderStatus::Delivered) {
+                $this->markDelivered($locked, $cook);
             }
 
             $locked->status = $status;
@@ -152,8 +172,52 @@ class CookOrder
                 OrderReadyForPickup::dispatch($locked);
             }
 
+            if ($status === OrderStatus::PickedUp) {
+                OrderPickedUp::dispatch($locked);
+            }
+
+            if ($status === OrderStatus::Delivered) {
+                OrderDelivered::dispatch($locked);
+            }
+
             return $locked;
         });
+    }
+
+    private function markPickedUp(Order $order): void
+    {
+        $delivery = Delivery::query()->where('order_id', $order->id)->lockForUpdate()->first();
+
+        if ($delivery === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        $paidAt = now();
+        $delivery->status = DeliveryStatus::PickedUp;
+        $delivery->picked_up_at = $paidAt;
+        $delivery->kitchen_paid_at = $paidAt;
+        $delivery->kitchen_paid_amount = $order->kitchen_payable;
+        $delivery->save();
+    }
+
+    private function markDelivered(Order $order, User $cook): void
+    {
+        $delivery = Delivery::query()->where('order_id', $order->id)->lockForUpdate()->first();
+
+        if ($delivery === null) {
+            throw new ApiException(404, 'order_not_found', 'الطلب غير موجود.');
+        }
+
+        $this->lockWallet($order);
+
+        $deliveredAt = now();
+        $delivery->status = DeliveryStatus::Delivered;
+        $delivery->delivered_at = $deliveredAt;
+        $delivery->cash_collected = $order->total;
+        $delivery->save();
+
+        $order->delivered_at = $deliveredAt;
+        $this->settlements->settle($order, $cook);
     }
 
     private function kitchen(User $cook): Kitchen

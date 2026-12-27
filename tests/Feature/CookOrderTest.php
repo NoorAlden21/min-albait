@@ -355,16 +355,22 @@ class CookOrderTest extends TestCase
 
         $this->withToken($cookToken)->postJson($this->statusUrl($publicId), [
             'status' => 'picked_up',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['status']);
+        ])->assertOk()
+            ->assertJsonPath('status', 'picked_up')
+            ->assertJsonPath('delivery_mode', 'kitchen');
+
+        $this->withToken($cookToken)->postJson($this->statusUrl($publicId), [
+            'status' => 'delivered',
+        ])->assertOk()
+            ->assertJsonPath('status', 'delivered');
 
         $order = Order::query()->where('public_id', $publicId)->firstOrFail();
-        $this->assertSame(OrderStatus::ReadyForPickup, $order->status);
+        $this->assertSame(OrderStatus::Delivered, $order->status);
         $this->assertSame(1, OrderStatusHistory::query()
             ->where('order_id', $order->id)
             ->where('status', OrderStatus::ReadyForPickup)
             ->count());
-        $this->assertSame('10000.00', KitchenWallet::query()->findOrFail($kitchen->id)->balance);
+        $this->assertSame('8560.00', KitchenWallet::query()->findOrFail($kitchen->id)->balance);
     }
 
     public function test_returns_409_when_a_scheduled_order_is_not_allowed(): void
@@ -460,7 +466,7 @@ class CookOrderTest extends TestCase
         DeliveryFeeTier::query()->create([
             'city_id' => $kitchen->city_id,
             'min_km' => 0,
-            'max_km' => 10,
+            'max_km' => 8,
             'fee' => 1500,
         ]);
     }

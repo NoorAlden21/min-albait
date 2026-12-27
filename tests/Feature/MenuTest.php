@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AppRole;
 use App\Enums\KitchenStatus;
+use App\Models\Address;
 use App\Models\City;
 use App\Models\Cuisine;
 use App\Models\Dish;
@@ -48,7 +49,7 @@ class MenuTest extends TestCase
             ->assertJsonPath('code', 'kitchen_not_approved')
             ->assertJsonPath('message', 'لا يمكن تعديل قائمة الطعام قبل اعتماد المطبخ.');
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+        $this->withToken($this->customerToken($kitchen))->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
             ->assertNotFound()
             ->assertJsonPath('code', 'kitchen_not_found');
     }
@@ -74,7 +75,7 @@ class MenuTest extends TestCase
             ->assertJsonPath('is_active', true)
             ->assertJsonPath('category.public_id', $category->public_id);
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+        $this->withToken($this->customerToken($kitchen))->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.public_id', $created->json('public_id'));
@@ -84,7 +85,7 @@ class MenuTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('is_active', false);
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+        $this->withToken($this->customerToken($kitchen))->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
             ->assertOk()
             ->assertJsonCount(0, 'data');
 
@@ -112,7 +113,7 @@ class MenuTest extends TestCase
             ->assertJsonPath('prep_minutes', 25)
             ->assertJsonPath('image_url', null);
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+        $this->withToken($this->customerToken($kitchen))->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
             ->assertOk()
             ->assertJsonPath('data.0.prep_minutes', 25)
             ->assertJsonPath('data.0.image_url', null);
@@ -231,6 +232,23 @@ class MenuTest extends TestCase
     private function tokenFor(string $phone): string
     {
         return $this->verifyCode($phone, $this->sendCode($phone))->assertOk()->json('token');
+    }
+
+    private function customerToken(Kitchen $kitchen): string
+    {
+        $token = $this->tokenFor('+963944000001');
+        $customer = User::query()->where('phone', '+963944000001')->firstOrFail();
+        Address::query()->firstOrCreate(
+            ['user_id' => $customer->id, 'is_default' => true],
+            [
+                'city_id' => $kitchen->city_id,
+                'street_text' => 'حي البرامكة',
+                'latitude' => 33.5138,
+                'longitude' => 36.2765,
+            ],
+        );
+
+        return $token;
     }
 
     /**

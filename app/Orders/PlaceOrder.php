@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 
 class PlaceOrder
 {
+    public function __construct(private QuoteDelivery $quotes) {}
+
     /**
      * @param  array{client_request_id: string, kitchen_id: string, address_id?: ?string, customer_notes?: ?string, items: list<array{dish_id: string, quantity: int, notes?: ?string}>}  $attributes
      * @return array{order: Order, created: bool}
@@ -63,8 +65,9 @@ class PlaceOrder
                     throw new ApiException(422, 'city_mismatch', 'العنوان خارج مدينة المطبخ.');
                 }
 
-                $meters = $this->pricedMeters($kitchen, $address);
-                $fee = $this->fee($kitchen, $meters);
+                $quote = $this->quotes->quote($kitchen, $address);
+                $meters = $quote['meters'];
+                $fee = $quote['fee'];
                 $lines = $this->lines($kitchen, $attributes['items']);
                 $subtotal = $this->subtotal($lines);
                 $bps = $kitchen->commission_rate_bps ?? (int) $this->setting('default_commission_bps', '1800');
@@ -83,7 +86,7 @@ class PlaceOrder
                         'longitude' => $address->longitude,
                         'city_name_ar' => $address->city->name_ar,
                         'distance_source' => 'straight_line',
-                        'distance_multiplier' => $this->setting('osrm_fallback_multiplier', '1.4'),
+                        'distance_multiplier' => $this->quotes->multiplier(),
                     ],
                     'order_type' => OrderType::ReadyNow,
                     'status' => OrderStatus::Placed,
@@ -192,31 +195,6 @@ class PlaceOrder
         }
 
         return $address->load('city');
-    }
-
-    private function pricedMeters(Kitchen $kitchen, Address $address): int
-    {
-        $multiplier = $this->setting('osrm_fallback_multiplier', '1.4');
-        $meters = DB::scalar(
-            'select ROUND(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) * ?::numeric)::integer from kitchens where id = ?',
-            [$address->longitude, $address->latitude, $multiplier, $kitchen->id],
-        );
-
-        return (int) $meters;
-    }
-
-    private function fee(Kitchen $kitchen, int $meters): string
-    {
-        $fee = DB::scalar(
-            'select fee from delivery_fee_tiers where city_id = ? and is_active and ?::numeric >= min_km * 1000 and ?::numeric < max_km * 1000 limit 1',
-            [$kitchen->city_id, $meters, $meters],
-        );
-
-        if ($fee === null) {
-            throw new ApiException(422, 'delivery_unavailable', 'لا يوجد توصيل لهذه المسافة.');
-        }
-
-        return bcadd((string) $fee, '0', 2);
     }
 
     /**

@@ -31,11 +31,10 @@ Route::prefix('v1')->group(function (): void {
     Route::get('cities', [CityController::class, 'index'])->name('cities.index');
     Route::get('dish-categories', [DishCategoryController::class, 'index'])->name('dish-categories.index');
     Route::get('cuisines', [CuisineController::class, 'index'])->name('cuisines.index');
-    Route::get('kitchens', [KitchenController::class, 'catalog'])->name('kitchens.index');
-    Route::get('kitchens/{publicId}/dishes', [DishController::class, 'kitchen'])->name('kitchens.dishes.index');
-    Route::get('kitchens/{publicId}', [KitchenController::class, 'catalogShow'])->name('kitchens.show');
-
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+        Route::get('kitchens', [KitchenController::class, 'catalog'])->name('kitchens.index');
+        Route::get('kitchens/{publicId}/dishes', [DishController::class, 'kitchen'])->name('kitchens.dishes.index');
+        Route::get('kitchens/{publicId}', [KitchenController::class, 'catalogShow'])->name('kitchens.show');
         Route::get('me', [MeController::class, 'show'])->name('me.show');
         Route::patch('me', [MeController::class, 'update'])->name('me.update');
         Route::delete('me', [MeController::class, 'destroy'])->name('me.destroy');
@@ -68,6 +67,7 @@ Route::prefix('v1')->group(function (): void {
             Route::put('me/kitchen/cuisines', [KitchenCuisineController::class, 'update'])->name('me.kitchen.cuisines.update');
             Route::patch('me/kitchen/photos', [KitchenController::class, 'photos'])->name('me.kitchen.photos.update');
             Route::patch('me/kitchen/open', [KitchenController::class, 'open'])->name('me.kitchen.open');
+            Route::patch('me/kitchen/delivery', [KitchenController::class, 'delivery'])->name('me.kitchen.delivery');
             Route::get('me/kitchen/wallet', [KitchenController::class, 'wallet'])->name('me.kitchen.wallet');
             Route::get('me/kitchen/payment-methods', [PaymentMethodController::class, 'index'])->name('me.kitchen.payment-methods.index');
             Route::get('me/kitchen/topups', [KitchenTopupController::class, 'index'])->name('me.kitchen.topups.index');

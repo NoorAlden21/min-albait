@@ -2,11 +2,11 @@
 
 namespace App\Orders;
 
+use App\Enums\DeliveryMode;
 use App\Enums\DeliveryStatus;
 use App\Enums\OrderStatus;
-use App\Enums\PromoFunder;
-use App\Enums\WalletTxDirection;
-use App\Enums\WalletTxKind;
+use App\Events\OrderDelivered;
+use App\Events\OrderPickedUp;
 use App\Exceptions\ApiException;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -15,13 +15,14 @@ use App\Models\KitchenWallet;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
-use App\Models\WalletTransaction;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class DriverOrder
 {
+    public function __construct(private SettleDeliveredOrder $settlements) {}
+
     /**
      * @return Collection<int, Order>
      */
@@ -35,6 +36,7 @@ class DriverOrder
 
         return Order::query()
             ->where('status', OrderStatus::ReadyForPickup)
+            ->where('delivery_mode', DeliveryMode::Platform)
             ->where('customer_id', '!=', $user->id)
             ->where('kitchen_payable', '<=', $driver->max_order_cash)
             ->whereHas('delivery', function ($query): void {
@@ -86,6 +88,10 @@ class DriverOrder
                 $kitchen = $this->kitchen($locked);
                 $this->assertCanCarry($user, $driver, $locked, $kitchen);
 
+                if ($locked->delivery_mode !== DeliveryMode::Platform) {
+                    throw new ApiException(409, 'delivery_by_kitchen', 'هذا الطلب يوصله المطبخ.');
+                }
+
                 if ($locked->status !== OrderStatus::ReadyForPickup || $delivery->status !== DeliveryStatus::Unassigned) {
                     throw new ApiException(409, 'order_not_ready', 'الطلب غير جاهز للاستلام.');
                 }
@@ -130,6 +136,7 @@ class DriverOrder
             $locked->status = OrderStatus::PickedUp;
             $locked->save();
             $this->history($locked, $user);
+            OrderPickedUp::dispatch($locked);
 
             return $locked;
         });
@@ -164,8 +171,9 @@ class DriverOrder
             $locked->status = OrderStatus::Delivered;
             $locked->delivered_at = $deliveredAt;
             $locked->save();
-            $this->settle($locked, $user);
+            $this->settlements->settle($locked, $user);
             $this->history($locked, $user);
+            OrderDelivered::dispatch($locked);
 
             return $locked;
         });
@@ -264,31 +272,6 @@ class DriverOrder
         }
 
         return $wallet;
-    }
-
-    private function settle(Order $order, User $driver): void
-    {
-        if (bccomp($this->money($order->commission_amount), '0.00', 2) === 1) {
-            WalletTransaction::query()->create([
-                'kitchen_id' => $order->kitchen_id,
-                'order_id' => $order->id,
-                'kind' => WalletTxKind::Commission,
-                'direction' => WalletTxDirection::Debit,
-                'amount' => $order->commission_amount,
-                'created_by' => $driver->id,
-            ]);
-        }
-
-        if ($order->discount_funded_by === PromoFunder::Platform && bccomp($this->money($order->discount), '0.00', 2) === 1) {
-            WalletTransaction::query()->create([
-                'kitchen_id' => $order->kitchen_id,
-                'order_id' => $order->id,
-                'kind' => WalletTxKind::PromoCredit,
-                'direction' => WalletTxDirection::Credit,
-                'amount' => $order->discount,
-                'created_by' => $driver->id,
-            ]);
-        }
     }
 
     private function history(Order $order, User $driver): void

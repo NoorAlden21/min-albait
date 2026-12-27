@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryMode;
 use App\Enums\HygieneTier;
 use App\Enums\KitchenStatus;
 use App\Models\Concerns\HasPublicId;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'status',
     'hygiene_tier',
     'is_open_now',
+    'delivery_mode',
     'max_active_orders',
     'accepts_preorders',
     'max_preorders_per_day',
@@ -105,6 +107,13 @@ class Kitchen extends Model
     }
 
     /**
+     * @var array<string, string>
+     */
+    protected $attributes = [
+        'delivery_mode' => 'kitchen',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -115,6 +124,7 @@ class Kitchen extends Model
             'status' => KitchenStatus::class,
             'hygiene_tier' => HygieneTier::class,
             'is_open_now' => 'boolean',
+            'delivery_mode' => DeliveryMode::class,
             'max_active_orders' => 'integer',
             'accepts_preorders' => 'boolean',
             'max_preorders_per_day' => 'integer',

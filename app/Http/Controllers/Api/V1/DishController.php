@@ -14,6 +14,7 @@ use App\Menu\SaveDish;
 use App\Models\Dish;
 use App\Models\Kitchen;
 use App\Models\User;
+use App\Orders\QuoteDelivery;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class DishController extends Controller
         ]);
     }
 
-    public function kitchen(string $publicId): JsonResponse
+    public function kitchen(Request $request, string $publicId, QuoteDelivery $quotes): JsonResponse
     {
         $kitchen = Kitchen::query()
             ->where('public_id', $publicId)
@@ -38,6 +39,18 @@ class DishController extends Controller
             ->first();
 
         if ($kitchen === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        $customer = $request->user();
+
+        if (! $customer instanceof User) {
+            throw new ApiException(401, 'unauthenticated', 'غير مصرح.');
+        }
+
+        $address = $quotes->defaultAddress($customer);
+
+        if ($kitchen->city_id !== $address->city_id || ! $quotes->withinRange($kitchen, $address)) {
             throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
         }
 

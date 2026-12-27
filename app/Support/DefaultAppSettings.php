@@ -48,6 +48,12 @@ class DefaultAppSettings
                 'updated_at' => $updatedAt,
             ],
             [
+                'key' => 'max_delivery_meters',
+                'value' => '8000',
+                'description' => 'Customers see and order from kitchens whose priced distance is below this many meters. Default 8 km.',
+                'updated_at' => $updatedAt,
+            ],
+            [
                 'key' => 'failed_delivery_driver_bonus',
                 'value' => '0',
                 'description' => 'Added to kitchen_paid_amount when reimbursing a driver after pickup on a failed delivery. 0 until operations sets a bonus.',

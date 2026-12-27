@@ -83,13 +83,16 @@ class PhotoUploadTest extends TestCase
         Storage::disk('images')->assertExists((string) $kitchen->fresh()->cover_path);
         Storage::disk('images')->assertExists((string) $kitchen->fresh()->portrait_path);
 
-        $this->getJson('/api/v1/kitchens')
+        $customerToken = $this->customerToken($kitchen);
+        $this->feeTier($kitchen);
+
+        $this->withToken($customerToken)->getJson('/api/v1/kitchens')
             ->assertOk()
             ->assertJsonPath('data.0.cover_url', $coverUrl)
             ->assertJsonPath('data.0.portrait_url', $portraitUrl);
-        $this->assertArrayNotHasKey('menu_photo_uploads', $this->getJson('/api/v1/kitchens')->json('data.0'));
+        $this->assertArrayNotHasKey('menu_photo_uploads', $this->withToken($customerToken)->getJson('/api/v1/kitchens')->json('data.0'));
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id)
+        $this->withToken($customerToken)->getJson('/api/v1/kitchens/'.$kitchen->public_id)
             ->assertOk()
             ->assertJsonPath('cover_url', $coverUrl)
             ->assertJsonPath('portrait_url', $portraitUrl);
@@ -177,7 +180,7 @@ class PhotoUploadTest extends TestCase
         $imageUrl = $created->json('image_url');
         $this->assertIsString($imageUrl);
 
-        $this->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
+        $this->withToken($this->customerToken($kitchen))->getJson('/api/v1/kitchens/'.$kitchen->public_id.'/dishes')
             ->assertOk()
             ->assertJsonPath('data.0.image_url', $imageUrl);
 
@@ -292,6 +295,23 @@ class PhotoUploadTest extends TestCase
         return $this->verifyCode($phone, $this->sendCode($phone))->assertOk()->json('token');
     }
 
+    private function customerToken(Kitchen $kitchen): string
+    {
+        $token = $this->tokenFor('+963944000001');
+        $customer = User::query()->where('phone', '+963944000001')->firstOrFail();
+        Address::query()->firstOrCreate(
+            ['user_id' => $customer->id, 'is_default' => true],
+            [
+                'city_id' => $kitchen->city_id,
+                'street_text' => 'حي البرامكة',
+                'latitude' => 33.5138,
+                'longitude' => 36.2765,
+            ],
+        );
+
+        return $token;
+    }
+
     /**
      * @return array{0: string, 1: User, 2: Kitchen}
      */
@@ -324,7 +344,7 @@ class PhotoUploadTest extends TestCase
         DeliveryFeeTier::query()->create([
             'city_id' => $kitchen->city_id,
             'min_km' => 0,
-            'max_km' => 10,
+            'max_km' => 8,
             'fee' => 1500,
         ]);
     }

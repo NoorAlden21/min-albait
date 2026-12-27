@@ -63,6 +63,12 @@ class OrderResource extends JsonResource
                 'name' => $this->customer->name,
                 'phone' => $this->customer->phone,
             ]),
+            'review' => $this->whenLoaded('review', fn (): ?array => $this->review === null ? null : [
+                'public_id' => $this->review->public_id,
+                'rating' => $this->review->rating,
+                'comment' => $this->review->comment,
+                'created_at' => $this->review->created_at?->toJSON(),
+            ]),
         ];
     }
 }

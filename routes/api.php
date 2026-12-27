@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentMethodController;
 use App\Http\Controllers\Api\V1\PhoneController;
+use App\Http\Controllers\Api\V1\ReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -34,6 +35,7 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('kitchens', [KitchenController::class, 'catalog'])->name('kitchens.index');
         Route::get('kitchens/{publicId}/dishes', [DishController::class, 'kitchen'])->name('kitchens.dishes.index');
+        Route::get('kitchens/{publicId}/reviews', [ReviewController::class, 'kitchen'])->name('kitchens.reviews.index');
         Route::get('kitchens/{publicId}', [KitchenController::class, 'catalogShow'])->name('kitchens.show');
         Route::get('me', [MeController::class, 'show'])->name('me.show');
         Route::patch('me', [MeController::class, 'update'])->name('me.update');
@@ -58,6 +60,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/orders', [OrderController::class, 'index'])->name('me.orders.index');
         Route::get('me/orders/{publicId}', [OrderController::class, 'show'])->name('me.orders.show');
         Route::post('me/orders/{publicId}/cancel', [OrderController::class, 'cancel'])->name('me.orders.cancel');
+        Route::post('me/orders/{publicId}/review', [ReviewController::class, 'store'])->name('me.orders.review');
 
         Route::middleware('role:cook')->group(function (): void {
             Route::get('me/dishes', [DishController::class, 'index'])->name('me.dishes.index');

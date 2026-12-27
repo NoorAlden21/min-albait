@@ -160,6 +160,18 @@ class WriteInboxNotification
             'تم توصيل الطلب',
             'تم توصيل الطلب '.$event->order->order_number.'.',
         );
+
+        $customer = $event->order->customer;
+
+        if ($customer instanceof User) {
+            $this->inbox->send(
+                $customer,
+                NotificationType::ReviewRequested,
+                'قيّم طلبك',
+                'تم توصيل الطلب '.$event->order->order_number.'. شاركنا رأيك.',
+                $this->orderData($event->order),
+            );
+        }
     }
 
     public function kitchenSubmitted(KitchenSubmitted $event): void

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,14 +12,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'customer_id',
     'kitchen_id',
     'driver_id',
-    'rating_food',
-    'rating_hygiene',
-    'rating_driver',
+    'rating',
     'comment',
     'is_visible',
 ])]
 class Review extends Model
 {
+    use HasPublicId;
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
@@ -45,9 +46,7 @@ class Review extends Model
     protected function casts(): array
     {
         return [
-            'rating_food' => 'integer',
-            'rating_hygiene' => 'integer',
-            'rating_driver' => 'integer',
+            'rating' => 'integer',
             'is_visible' => 'boolean',
         ];
     }

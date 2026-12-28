@@ -298,6 +298,7 @@ class PlaceOrderTest extends TestCase
             'kitchen_id' => $kitchen->id,
             'name_ar' => 'كبة',
             'price' => $price,
+            'availability' => 'ready_now',
             'is_active' => $active,
         ]);
     }

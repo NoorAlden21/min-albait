@@ -2,6 +2,7 @@
 
 namespace App\Orders;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\DeliveryStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
@@ -18,6 +19,7 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PlaceOrder
@@ -25,7 +27,7 @@ class PlaceOrder
     public function __construct(private QuoteDelivery $quotes) {}
 
     /**
-     * @param  array{client_request_id: string, kitchen_id: string, address_id?: ?string, customer_notes?: ?string, items: list<array{dish_id: string, quantity: int, notes?: ?string}>}  $attributes
+     * @param  array{client_request_id: string, kitchen_id: string, address_id?: ?string, customer_notes?: ?string, scheduled_for?: ?string, items: list<array{dish_id: string, quantity: int, notes?: ?string}>}  $attributes
      * @return array{order: Order, created: bool}
      */
     public function place(User $customer, array $attributes): array
@@ -69,6 +71,7 @@ class PlaceOrder
                 $meters = $quote['meters'];
                 $fee = $quote['fee'];
                 $lines = $this->lines($kitchen, $attributes['items']);
+                $schedule = $this->schedule($kitchen, $lines, $attributes['scheduled_for'] ?? null);
                 $subtotal = $this->subtotal($lines);
                 $bps = $kitchen->commission_rate_bps ?? (int) $this->setting('default_commission_bps', '1800');
                 $commission = $this->commission($subtotal, $bps);
@@ -88,7 +91,8 @@ class PlaceOrder
                         'distance_source' => 'straight_line',
                         'distance_multiplier' => $this->quotes->multiplier(),
                     ],
-                    'order_type' => OrderType::ReadyNow,
+                    'order_type' => $schedule['order_type'],
+                    'scheduled_for' => $schedule['scheduled_for'],
                     'status' => OrderStatus::Placed,
                     'payment_method' => PaymentMethod::Cod,
                     'subtotal' => $subtotal,
@@ -199,7 +203,7 @@ class PlaceOrder
 
     /**
      * @param  list<array{dish_id: string, quantity: int, notes?: ?string}>  $items
-     * @return list<array{dish_id: int, name_ar: string, unit_price: string, quantity: int, line_total: string, notes: ?string, image_path: ?string}>
+     * @return list<array{dish_id: int, name_ar: string, unit_price: string, quantity: int, line_total: string, notes: ?string, image_path: ?string, availability: AvailabilityMode}>
      */
     private function lines(Kitchen $kitchen, array $items): array
     {
@@ -236,10 +240,57 @@ class PlaceOrder
                 'line_total' => $lineTotal,
                 'notes' => $item['notes'] ?? null,
                 'image_path' => $dish->image_url,
+                'availability' => $dish->availability,
             ];
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  list<array{availability: AvailabilityMode}>  $lines
+     * @return array{order_type: OrderType, scheduled_for: ?Carbon}
+     */
+    private function schedule(Kitchen $kitchen, array $lines, mixed $scheduledFor): array
+    {
+        $needsSchedule = false;
+
+        foreach ($lines as $line) {
+            if (! $line['availability']->canReadyNow()) {
+                $needsSchedule = true;
+                break;
+            }
+        }
+
+        if ($scheduledFor === null || $scheduledFor === '') {
+            if ($needsSchedule) {
+                throw new ApiException(422, 'scheduled_required', 'هذا الطلب يحتاج موعداً.');
+            }
+
+            return [
+                'order_type' => OrderType::ReadyNow,
+                'scheduled_for' => null,
+            ];
+        }
+
+        if (! is_string($scheduledFor)) {
+            throw new ApiException(422, 'scheduled_invalid', 'موعد الطلب غير صالح.');
+        }
+
+        if (! $kitchen->accepts_preorders) {
+            throw new ApiException(409, 'preorders_closed', 'المطبخ لا يقبل الطلبات المجدولة.');
+        }
+
+        $when = Carbon::parse($scheduledFor)->utc();
+
+        if ($when->lessThanOrEqualTo(now()) || $when->greaterThan(now()->addDays(7))) {
+            throw new ApiException(422, 'scheduled_invalid', 'موعد الطلب غير صالح.');
+        }
+
+        return [
+            'order_type' => OrderType::Scheduled,
+            'scheduled_for' => $when,
+        ];
     }
 
     /**

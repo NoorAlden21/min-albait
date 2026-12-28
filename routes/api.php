@@ -79,6 +79,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('me/kitchen/photos', [KitchenController::class, 'photos'])->name('me.kitchen.photos.update');
             Route::patch('me/kitchen/open', [KitchenController::class, 'open'])->name('me.kitchen.open');
             Route::patch('me/kitchen/delivery', [KitchenController::class, 'delivery'])->name('me.kitchen.delivery');
+            Route::patch('me/kitchen/preorders', [KitchenController::class, 'preorders'])->name('me.kitchen.preorders');
             Route::get('me/kitchen/wallet', [KitchenController::class, 'wallet'])->name('me.kitchen.wallet');
             Route::get('me/kitchen/payment-methods', [PaymentMethodController::class, 'index'])->name('me.kitchen.payment-methods.index');
             Route::get('me/kitchen/topups', [KitchenTopupController::class, 'index'])->name('me.kitchen.topups.index');

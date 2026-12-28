@@ -2,6 +2,7 @@
 
 namespace App\Menu;
 
+use App\Enums\AvailabilityMode;
 use App\Exceptions\ApiException;
 use App\Models\Dish;
 use App\Models\DishCategory;
@@ -10,7 +11,7 @@ use App\Models\Kitchen;
 class SaveDish
 {
     /**
-     * @param  array{name_ar: string, description_ar: ?string, price: float|int|string, category_id?: ?string, prep_minutes?: ?int, is_active?: bool}  $attributes
+     * @param  array{name_ar: string, description_ar: ?string, price: float|int|string, category_id?: ?string, prep_minutes?: ?int, availability?: string, preorder_lead_hours?: ?int, is_active?: bool}  $attributes
      */
     public function create(Kitchen $kitchen, array $attributes): Dish
     {
@@ -21,6 +22,8 @@ class SaveDish
             'description_ar' => $attributes['description_ar'],
             'price' => $attributes['price'],
             'prep_minutes' => $attributes['prep_minutes'] ?? null,
+            'availability' => $attributes['availability'] ?? AvailabilityMode::Preorder->value,
+            'preorder_lead_hours' => $attributes['preorder_lead_hours'] ?? null,
             'is_active' => $attributes['is_active'] ?? true,
         ]);
     }
@@ -44,6 +47,14 @@ class SaveDish
 
         if (array_key_exists('prep_minutes', $attributes)) {
             $dish->prep_minutes = $attributes['prep_minutes'];
+        }
+
+        if (array_key_exists('availability', $attributes)) {
+            $dish->availability = AvailabilityMode::from($attributes['availability']);
+        }
+
+        if (array_key_exists('preorder_lead_hours', $attributes)) {
+            $dish->preorder_lead_hours = $attributes['preorder_lead_hours'];
         }
 
         if (array_key_exists('category_id', $attributes)) {

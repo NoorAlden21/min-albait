@@ -51,7 +51,7 @@ class CookOrder
                 throw new ApiException(409, 'kitchen_not_approved', 'لا يمكن قبول الطلب قبل اعتماد المطبخ.');
             }
 
-            if (! $kitchen->is_open_now) {
+            if ($locked->order_type !== OrderType::Scheduled && ! $kitchen->is_open_now) {
                 throw new ApiException(409, 'kitchen_closed', 'المطبخ مغلق.');
             }
 
@@ -290,31 +290,33 @@ class CookOrder
         if (! $kitchen->accepts_preorders) {
             throw new ApiException(409, 'preorders_closed', 'المطبخ لا يقبل الطلبات المجدولة.');
         }
-
-        if ($kitchen->max_preorders_per_day === null || $order->scheduled_for === null) {
-            return;
-        }
-
-        $start = $order->scheduled_for->copy()->timezone('Asia/Damascus')->startOfDay()->utc();
-        $end = $start->copy()->addDay();
-        $taken = Order::query()
-            ->where('kitchen_id', $kitchen->id)
-            ->where('order_type', OrderType::Scheduled->value)
-            ->whereIn('status', $this->activeStatuses())
-            ->where('scheduled_for', '>=', $start)
-            ->where('scheduled_for', '<', $end)
-            ->count();
-
-        if ($taken >= $kitchen->max_preorders_per_day) {
-            throw new ApiException(409, 'preorder_limit', 'وصل المطبخ إلى حد الطلبات المجدولة لهذا اليوم.');
-        }
     }
 
     private function assertCapacity(Kitchen $kitchen): void
     {
+        $todayEnd = now()->timezone('Asia/Damascus')->startOfDay()->addDay()->utc();
+        $cooking = array_map(
+            fn (OrderStatus $status): string => $status->value,
+            OrderStatus::cooking(),
+        );
+
         $active = Order::query()
             ->where('kitchen_id', $kitchen->id)
-            ->whereIn('status', $this->activeStatuses())
+            ->where(function ($query) use ($cooking, $todayEnd): void {
+                $query->where(function ($readyNow) use ($cooking): void {
+                    $readyNow->where('order_type', OrderType::ReadyNow->value)
+                        ->whereIn('status', $cooking);
+                })->orWhere(function ($scheduled) use ($todayEnd): void {
+                    $scheduled->where('order_type', OrderType::Scheduled->value)
+                        ->where(function ($inner) use ($todayEnd): void {
+                            $inner->where('status', OrderStatus::Preparing->value)
+                                ->orWhere(function ($accepted) use ($todayEnd): void {
+                                    $accepted->where('status', OrderStatus::Accepted->value)
+                                        ->where('scheduled_for', '<', $todayEnd);
+                                });
+                        });
+                });
+            })
             ->count();
 
         if ($active >= $kitchen->max_active_orders) {

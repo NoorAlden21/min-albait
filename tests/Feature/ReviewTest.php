@@ -281,6 +281,7 @@ class ReviewTest extends TestCase
             'kitchen_id' => $kitchen->id,
             'name_ar' => 'كبة',
             'price' => '8000',
+            'availability' => 'ready_now',
             'is_active' => true,
         ]);
         Address::query()->create([

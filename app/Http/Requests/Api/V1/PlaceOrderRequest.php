@@ -21,6 +21,7 @@ class PlaceOrderRequest extends FormRequest
             'kitchen_id' => ['required', 'uuid'],
             'address_id' => ['sometimes', 'nullable', 'uuid'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
+            'scheduled_for' => ['sometimes', 'nullable', 'date'],
             'items' => ['required', 'array', 'min:1', 'max:30'],
             'items.*.dish_id' => ['required', 'uuid'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],

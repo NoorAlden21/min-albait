@@ -391,17 +391,10 @@ class CookOrderTest extends TestCase
             ->assertJsonPath('code', 'preorders_closed')
             ->assertJsonPath('message', 'المطبخ لا يقبل الطلبات المجدولة.');
 
-        $kitchen->forceFill([
-            'accepts_preorders' => true,
-            'max_preorders_per_day' => 1,
-        ])->save();
+        $kitchen->forceFill(['accepts_preorders' => true])->save();
 
         $this->withToken($cookToken)->postJson($this->acceptUrl($first))->assertOk();
-
-        $this->withToken($cookToken)->postJson($this->acceptUrl($second))
-            ->assertConflict()
-            ->assertJsonPath('code', 'preorder_limit')
-            ->assertJsonPath('message', 'وصل المطبخ إلى حد الطلبات المجدولة لهذا اليوم.');
+        $this->withToken($cookToken)->postJson($this->acceptUrl($second))->assertOk();
     }
 
     /**
@@ -419,6 +412,7 @@ class CookOrderTest extends TestCase
             'kitchen_id' => $kitchen->id,
             'name_ar' => 'كبة',
             'price' => '8000',
+            'availability' => 'ready_now',
             'is_active' => true,
         ]);
         Address::query()->create([

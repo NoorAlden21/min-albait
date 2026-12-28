@@ -30,6 +30,19 @@ enum OrderStatus: string
     }
 
     /**
+     * Statuses that occupy the kitchen's cooking cap.
+     *
+     * @return list<self>
+     */
+    public static function cooking(): array
+    {
+        return [
+            self::Accepted,
+            self::Preparing,
+        ];
+    }
+
+    /**
      * Statuses a customer may report.
      *
      * @return list<self>

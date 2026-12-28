@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\DeliveryMode;
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
@@ -10,12 +11,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\KitchenApplicationRequest;
 use App\Http\Requests\Api\V1\SetKitchenDeliveryRequest;
 use App\Http\Requests\Api\V1\SetKitchenOpenRequest;
+use App\Http\Requests\Api\V1\SetKitchenPreordersRequest;
 use App\Http\Requests\Api\V1\UpdateKitchenPhotosRequest;
 use App\Http\Resources\KitchenResource;
 use App\Http\Resources\PublicKitchenResource;
 use App\Images\KitchenPhotos;
 use App\Kitchens\SetKitchenDelivery;
 use App\Kitchens\SetKitchenOpen;
+use App\Kitchens\SetKitchenPreorders;
 use App\Kitchens\SubmitKitchen;
 use App\Menu\ApprovedKitchen;
 use App\Models\City;
@@ -117,6 +120,16 @@ class KitchenController extends Controller
         return $this->resource($kitchen);
     }
 
+    public function preorders(SetKitchenPreordersRequest $request, ApprovedKitchen $kitchens, SetKitchenPreorders $preorders): KitchenResource
+    {
+        $kitchen = $preorders->set(
+            $kitchens->for($this->owner($request), 'لا يمكن تعديل الطلبات المجدولة قبل اعتماد المطبخ.'),
+            $request->boolean('accepts_preorders'),
+        );
+
+        return $this->resource($kitchen);
+    }
+
     public function wallet(Request $request, ApprovedKitchen $kitchens): JsonResponse
     {
         $kitchen = $kitchens->for($this->owner($request), 'لا يمكن عرض المحفظة قبل اعتماد المطبخ.');
@@ -190,6 +203,15 @@ class KitchenController extends Controller
         return Kitchen::query()
             ->where('status', KitchenStatus::Approved)
             ->with(['city', 'cuisines', 'owner'])
+            ->withExists(['dishes as has_ready_now' => function ($query): void {
+                $query->where('is_active', true)
+                    ->whereIn('availability', AvailabilityMode::readyNowValues());
+            }])
+            ->withMin(['dishes as prep_minutes' => function ($query): void {
+                $query->where('is_active', true)
+                    ->whereIn('availability', AvailabilityMode::readyNowValues())
+                    ->whereNotNull('prep_minutes');
+            }], 'prep_minutes')
             ->orderBy('name_ar')
             ->orderBy('id');
     }
@@ -203,6 +225,7 @@ class KitchenController extends Controller
             'city_id' => ['sometimes', 'uuid'],
             'cuisine_id' => ['sometimes', 'uuid'],
             'is_open_now' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
+            'ready_now' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
         ]);
 
         if (is_string($filters['city_id'] ?? null)) {
@@ -216,6 +239,13 @@ class KitchenController extends Controller
 
         if (is_string($filters['is_open_now'] ?? null)) {
             $kitchens->where('is_open_now', in_array($filters['is_open_now'], ['1', 'true'], true));
+        }
+
+        if (is_string($filters['ready_now'] ?? null) && in_array($filters['ready_now'], ['1', 'true'], true)) {
+            $kitchens->whereHas('dishes', function ($query): void {
+                $query->where('is_active', true)
+                    ->whereIn('availability', AvailabilityMode::readyNowValues());
+            });
         }
     }
 

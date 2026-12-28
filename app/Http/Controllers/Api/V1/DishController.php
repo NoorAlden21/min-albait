@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\KitchenStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 class DishController extends Controller
 {
@@ -54,8 +56,10 @@ class DishController extends Controller
             throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
         }
 
+        $readyNow = $this->readyNowFilter($request);
+
         return response()->json([
-            'data' => DishResource::collection($this->dishes($kitchen, activeOnly: true))->resolve(),
+            'data' => DishResource::collection($this->dishes($kitchen, activeOnly: true, readyNow: $readyNow))->resolve(),
         ]);
     }
 
@@ -80,6 +84,8 @@ class DishController extends Controller
             'description_ar',
             'price',
             'prep_minutes',
+            'availability',
+            'preorder_lead_hours',
             'category_id',
             'is_active',
         ]));
@@ -110,7 +116,7 @@ class DishController extends Controller
     }
 
     /**
-     * @return array{name_ar: string, description_ar: ?string, price: mixed, category_id?: ?string, prep_minutes?: ?int, is_active?: bool}
+     * @return array{name_ar: string, description_ar: ?string, price: mixed, category_id?: ?string, prep_minutes?: ?int, availability?: string, preorder_lead_hours?: ?int, is_active?: bool}
      */
     private function payload(StoreDishRequest $request): array
     {
@@ -119,6 +125,8 @@ class DishController extends Controller
             'description_ar',
             'price',
             'prep_minutes',
+            'availability',
+            'preorder_lead_hours',
             'category_id',
             'is_active',
         ]);
@@ -144,14 +152,25 @@ class DishController extends Controller
     /**
      * @return Collection<int, Dish>
      */
-    private function dishes(Kitchen $kitchen, bool $activeOnly = false): Collection
+    private function dishes(Kitchen $kitchen, bool $activeOnly = false, bool $readyNow = false): Collection
     {
         return Dish::query()
             ->where('kitchen_id', $kitchen->id)
             ->when($activeOnly, fn ($query) => $query->where('is_active', true))
+            ->when($readyNow, fn ($query) => $query->whereIn('availability', AvailabilityMode::readyNowValues()))
             ->with('category')
             ->orderBy('id')
             ->get();
+    }
+
+    private function readyNowFilter(Request $request): bool
+    {
+        $filters = $request->validate([
+            'ready_now' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
+        ]);
+
+        return is_string($filters['ready_now'] ?? null)
+            && in_array($filters['ready_now'], ['1', 'true'], true);
     }
 
     private function resource(Dish $dish): DishResource

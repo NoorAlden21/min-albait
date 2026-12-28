@@ -30,6 +30,8 @@ class OrderResource extends JsonResource
             'client_request_id' => $this->client_request_id,
             'order_number' => $this->order_number,
             'status' => $this->status->value,
+            'order_type' => $this->order_type->value,
+            'scheduled_for' => $this->scheduled_for?->toJSON(),
             'delivery_mode' => $this->delivery_mode?->value,
             'payment_method' => $this->payment_method->value,
             'subtotal' => $this->subtotal,

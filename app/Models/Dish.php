@@ -51,6 +51,13 @@ class Dish extends Model
     }
 
     /**
+     * @var array<string, string>
+     */
+    protected $attributes = [
+        'availability' => 'preorder',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

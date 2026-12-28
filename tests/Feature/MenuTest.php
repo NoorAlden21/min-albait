@@ -71,6 +71,8 @@ class MenuTest extends TestCase
             ->assertJsonPath('name_ar', 'كبة')
             ->assertJsonPath('price', '8000.00')
             ->assertJsonPath('prep_minutes', null)
+            ->assertJsonPath('availability', 'preorder')
+            ->assertJsonPath('preorder_lead_hours', null)
             ->assertJsonPath('image_url', null)
             ->assertJsonPath('is_active', true)
             ->assertJsonPath('category.public_id', $category->public_id);

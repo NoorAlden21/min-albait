@@ -28,6 +28,7 @@ class OrderController extends Controller
             'kitchen_id' => $request->validated('kitchen_id'),
             'address_id' => $request->validated('address_id'),
             'customer_notes' => $request->validated('customer_notes'),
+            'scheduled_for' => $request->validated('scheduled_for'),
             'items' => $request->validated('items'),
         ]);
 

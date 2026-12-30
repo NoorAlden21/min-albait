@@ -5,11 +5,14 @@ use App\Http\Controllers\Api\V1\AdminCityController;
 use App\Http\Controllers\Api\V1\AdminCuisineController;
 use App\Http\Controllers\Api\V1\AdminDishCategoryController;
 use App\Http\Controllers\Api\V1\AdminKitchenController;
+use App\Http\Controllers\Api\V1\AdminLoginController;
+use App\Http\Controllers\Api\V1\AdminOrderController;
 use App\Http\Controllers\Api\V1\AdminPaymentMethodController;
 use App\Http\Controllers\Api\V1\AdminReportCategoryController;
 use App\Http\Controllers\Api\V1\AdminReportController;
 use App\Http\Controllers\Api\V1\AdminRoleController;
 use App\Http\Controllers\Api\V1\AdminTopupController;
+use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\CuisineController;
@@ -33,6 +36,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::post('auth/otp', [AuthController::class, 'otp'])->name('auth.otp');
     Route::post('auth/verify', [AuthController::class, 'verify'])->name('auth.verify');
+    Route::post('admin/login', [AdminLoginController::class, 'store'])->name('admin.login');
     Route::get('cities', [CityController::class, 'index'])->name('cities.index');
     Route::get('dish-categories', [DishCategoryController::class, 'index'])->name('dish-categories.index');
     Route::get('cuisines', [CuisineController::class, 'index'])->name('cuisines.index');
@@ -102,12 +106,20 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {
+            Route::get('users', [AdminUserController::class, 'index'])->name('admin.users.index');
+            Route::get('users/{publicId}', [AdminUserController::class, 'show'])->name('admin.users.show');
             Route::post('users/{publicId}/roles', [AdminRoleController::class, 'store'])->name('admin.roles.store');
             Route::delete('users/{publicId}/roles/{role}', [AdminRoleController::class, 'destroy'])->name('admin.roles.destroy');
             Route::get('kitchens', [AdminKitchenController::class, 'index'])->name('admin.kitchens.index');
+            Route::get('kitchens/{publicId}/orders', [AdminKitchenController::class, 'orders'])->name('admin.kitchens.orders.index');
+            Route::get('kitchens/{publicId}', [AdminKitchenController::class, 'show'])->name('admin.kitchens.show');
             Route::post('kitchens/{publicId}/approve', [AdminKitchenController::class, 'approve'])->name('admin.kitchens.approve');
             Route::post('kitchens/{publicId}/reject', [AdminKitchenController::class, 'reject'])->name('admin.kitchens.reject');
+            Route::post('kitchens/{publicId}/suspend', [AdminKitchenController::class, 'suspend'])->name('admin.kitchens.suspend');
+            Route::post('kitchens/{publicId}/unsuspend', [AdminKitchenController::class, 'unsuspend'])->name('admin.kitchens.unsuspend');
             Route::post('kitchens/{publicId}/topups', [AdminKitchenController::class, 'topup'])->name('admin.kitchens.topups.store');
+            Route::get('orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
+            Route::get('orders/{publicId}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
             Route::get('payment-methods', [AdminPaymentMethodController::class, 'index'])->name('admin.payment-methods.index');
             Route::post('payment-methods', [AdminPaymentMethodController::class, 'store'])->name('admin.payment-methods.store');
             Route::patch('payment-methods/{publicId}', [AdminPaymentMethodController::class, 'update'])->name('admin.payment-methods.update');

@@ -7,11 +7,16 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\RejectKitchenRequest;
 use App\Http\Requests\Api\V1\StoreWalletTopupRequest;
-use App\Http\Resources\KitchenResource;
+use App\Http\Resources\AdminKitchenResource;
+use App\Http\Resources\OrderResource;
 use App\Http\Resources\WalletTopupResource;
 use App\Kitchens\ReviewKitchen;
+use App\Kitchens\SuspendKitchen;
+use App\Models\City;
 use App\Models\Kitchen;
+use App\Models\Order;
 use App\Models\User;
+use App\Orders\ListAdminOrders;
 use App\Wallets\CreditWallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,31 +26,74 @@ class AdminKitchenController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $status = $request->validate([
+        $filters = $request->validate([
             'status' => ['sometimes', Rule::enum(KitchenStatus::class)],
-        ])['status'] ?? KitchenStatus::Pending->value;
+            'city_id' => ['sometimes', 'uuid'],
+            'q' => ['sometimes', 'string', 'max:100'],
+        ]);
 
         $kitchens = Kitchen::query()
-            ->where('status', $status)
-            ->with(['city', 'latestVerification', 'owner', 'cuisines'])
-            ->orderBy('id')
-            ->get();
+            ->with(['city', 'latestVerification', 'owner', 'cuisines', 'wallet'])
+            ->withCount('orders')
+            ->orderByDesc('id');
+
+        if (is_string($filters['status'] ?? null)) {
+            $kitchens->where('status', $filters['status']);
+        }
+
+        if (is_string($filters['city_id'] ?? null)) {
+            $kitchens->where('city_id', $this->city($filters['city_id'])->id);
+        }
+
+        if (is_string($filters['q'] ?? null) && $filters['q'] !== '') {
+            $kitchens->where('name_ar', 'ilike', '%'.$filters['q'].'%');
+        }
 
         return response()->json([
-            'data' => KitchenResource::collection($kitchens)->resolve(),
+            'data' => AdminKitchenResource::collection($kitchens->get())->resolve(),
         ]);
     }
 
-    public function approve(Request $request, string $publicId, ReviewKitchen $reviews): KitchenResource
+    public function show(string $publicId): AdminKitchenResource
     {
-        $kitchen = $reviews->approve($request->user(), $this->kitchen($publicId));
+        return $this->resource($this->kitchen($publicId));
+    }
+
+    public function orders(Request $request, string $publicId, ListAdminOrders $orders): JsonResponse
+    {
+        $kitchen = $this->kitchen($publicId);
+
+        return response()->json([
+            'data' => $orders->query($request, $kitchen)->get()
+                ->map(fn (Order $order): array => (new OrderResource($order))->forAdmin()->resolve())
+                ->all(),
+        ]);
+    }
+
+    public function approve(Request $request, string $publicId, ReviewKitchen $reviews): AdminKitchenResource
+    {
+        $kitchen = $reviews->approve($this->admin($request), $this->kitchen($publicId));
 
         return $this->resource($kitchen);
     }
 
-    public function reject(RejectKitchenRequest $request, string $publicId, ReviewKitchen $reviews): KitchenResource
+    public function reject(RejectKitchenRequest $request, string $publicId, ReviewKitchen $reviews): AdminKitchenResource
     {
-        $kitchen = $reviews->reject($request->user(), $this->kitchen($publicId), $request->validated('notes'));
+        $kitchen = $reviews->reject($this->admin($request), $this->kitchen($publicId), $request->validated('notes'));
+
+        return $this->resource($kitchen);
+    }
+
+    public function suspend(Request $request, string $publicId, SuspendKitchen $kitchens): AdminKitchenResource
+    {
+        $kitchen = $kitchens->suspend($this->admin($request), $this->kitchen($publicId));
+
+        return $this->resource($kitchen);
+    }
+
+    public function unsuspend(Request $request, string $publicId, SuspendKitchen $kitchens): AdminKitchenResource
+    {
+        $kitchen = $kitchens->unsuspend($this->admin($request), $this->kitchen($publicId));
 
         return $this->resource($kitchen);
     }
@@ -73,14 +121,28 @@ class AdminKitchenController extends Controller
         return $kitchen;
     }
 
-    private function resource(Kitchen $kitchen): KitchenResource
+    private function city(string $publicId): City
+    {
+        $city = City::query()->where('public_id', $publicId)->first();
+
+        if ($city === null) {
+            throw new ApiException(404, 'city_unavailable', 'المدينة غير متاحة.');
+        }
+
+        return $city;
+    }
+
+    private function resource(Kitchen $kitchen): AdminKitchenResource
     {
         $kitchen->unsetRelation('city');
         $kitchen->unsetRelation('latestVerification');
         $kitchen->unsetRelation('owner');
-        $kitchen->load(['city', 'latestVerification', 'owner', 'cuisines']);
+        $kitchen->unsetRelation('cuisines');
+        $kitchen->unsetRelation('wallet');
+        $kitchen->load(['city', 'latestVerification', 'owner', 'cuisines', 'wallet']);
+        $kitchen->loadCount('orders');
 
-        return new KitchenResource($kitchen);
+        return new AdminKitchenResource($kitchen);
     }
 
     private function admin(Request $request): User

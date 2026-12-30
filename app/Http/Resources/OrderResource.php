@@ -13,8 +13,18 @@ class OrderResource extends JsonResource
 
     private bool $forCook = false;
 
+    private bool $forAdmin = false;
+
     public function forCook(): static
     {
+        $this->forCook = true;
+
+        return $this;
+    }
+
+    public function forAdmin(): static
+    {
+        $this->forAdmin = true;
         $this->forCook = true;
 
         return $this;
@@ -43,9 +53,9 @@ class OrderResource extends JsonResource
             'customer_notes' => $this->customer_notes,
             'estimated_ready_at' => $this->estimated_ready_at?->toJSON(),
             'placed_at' => $this->placed_at?->toJSON(),
-            'delivery' => [
-                'status' => $this->delivery?->status->value,
-            ],
+            'delivered_at' => $this->when($this->forAdmin, $this->delivered_at?->toJSON()),
+            'cancelled_at' => $this->when($this->forAdmin, $this->cancelled_at?->toJSON()),
+            'delivery' => $this->deliveryPayload(),
             'address' => $this->delivery_address_snapshot,
             'kitchen' => [
                 'public_id' => $this->kitchen->public_id,
@@ -76,6 +86,34 @@ class OrderResource extends JsonResource
                 'status' => $this->latestReport->status->value,
                 'category' => $this->latestReport->category,
             ]),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function deliveryPayload(): array
+    {
+        $payload = [
+            'status' => $this->delivery?->status->value,
+        ];
+
+        if (! $this->forAdmin) {
+            return $payload;
+        }
+
+        $driver = $this->delivery?->driver?->user;
+
+        return [
+            ...$payload,
+            'assigned_at' => $this->delivery?->assigned_at?->toJSON(),
+            'picked_up_at' => $this->delivery?->picked_up_at?->toJSON(),
+            'delivered_at' => $this->delivery?->delivered_at?->toJSON(),
+            'driver' => $driver === null ? null : [
+                'public_id' => $driver->public_id,
+                'name' => $driver->name,
+                'phone' => $driver->phone,
+            ],
         ];
     }
 }

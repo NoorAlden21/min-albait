@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
@@ -11,7 +12,7 @@ use App\Http\Requests\Api\V1\CancelOrderRequest;
 use App\Http\Requests\Api\V1\PlaceOrderRequest;
 use App\Http\Requests\Api\V1\RejectOrderRequest;
 use App\Http\Resources\OrderResource;
-use App\Menu\ApprovedKitchen;
+use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\User;
 use App\Orders\CookOrder;
@@ -72,9 +73,9 @@ class OrderController extends Controller
         ));
     }
 
-    public function kitchen(Request $request, ApprovedKitchen $kitchens): JsonResponse
+    public function kitchen(Request $request): JsonResponse
     {
-        $kitchen = $kitchens->for($this->user($request), 'لا يمكن عرض الطلبات قبل اعتماد المطبخ.');
+        $kitchen = $this->cookKitchen($this->user($request));
         $orders = Order::query()
             ->where('kitchen_id', $kitchen->id)
             ->with(['items.dish', 'kitchen', 'delivery', 'customer'])
@@ -111,6 +112,21 @@ class OrderController extends Controller
         $status = OrderStatus::from($request->validated('status'));
 
         return $this->cookResource($orders->advance($this->user($request), $publicId, $status));
+    }
+
+    private function cookKitchen(User $user): Kitchen
+    {
+        $kitchen = $user->kitchen;
+
+        if ($kitchen === null) {
+            throw new ApiException(404, 'kitchen_not_found', 'المطبخ غير موجود.');
+        }
+
+        if (! in_array($kitchen->status, [KitchenStatus::Approved, KitchenStatus::Suspended], true)) {
+            throw new ApiException(409, 'kitchen_not_approved', 'لا يمكن عرض الطلبات قبل اعتماد المطبخ.');
+        }
+
+        return $kitchen;
     }
 
     private function user(Request $request): User

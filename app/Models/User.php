@@ -54,6 +54,11 @@ class User extends Authenticatable
         return $this->hasOne(Kitchen::class, 'owner_id');
     }
 
+    public function adminCredential(): HasOne
+    {
+        return $this->hasOne(AdminCredential::class);
+    }
+
     public function driver(): HasOne
     {
         return $this->hasOne(Driver::class, 'user_id');

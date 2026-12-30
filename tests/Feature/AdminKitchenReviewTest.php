@@ -128,7 +128,7 @@ class AdminKitchenReviewTest extends TestCase
         $approved->status = KitchenStatus::Approved;
         $approved->save();
 
-        $this->withToken($token)->getJson('/api/v1/admin/kitchens')
+        $this->withToken($token)->getJson('/api/v1/admin/kitchens?status=pending')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.public_id', $pending->public_id);

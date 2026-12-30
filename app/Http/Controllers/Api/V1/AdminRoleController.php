@@ -7,13 +7,13 @@ use App\Enums\AppRole;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\GrantRoleRequest;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\AdminUserResource;
 use App\Models\User;
 use Illuminate\Http\Request;
 
 class AdminRoleController extends Controller
 {
-    public function store(GrantRoleRequest $request, string $publicId, GrantRole $roles): UserResource
+    public function store(GrantRoleRequest $request, string $publicId, GrantRole $roles): AdminUserResource
     {
         $target = $this->user($publicId);
         $roles->grant($request->user(), $target, AppRole::from($request->validated('role')));
@@ -21,7 +21,7 @@ class AdminRoleController extends Controller
         return $this->resource($target);
     }
 
-    public function destroy(Request $request, string $publicId, string $role, GrantRole $roles): UserResource
+    public function destroy(Request $request, string $publicId, string $role, GrantRole $roles): AdminUserResource
     {
         $appRole = AppRole::tryFrom($role);
 
@@ -46,10 +46,11 @@ class AdminRoleController extends Controller
         return $user;
     }
 
-    private function resource(User $user): UserResource
+    private function resource(User $user): AdminUserResource
     {
         $user->unsetRelation('roleAssignments');
+        $user->unsetRelation('kitchen');
 
-        return new UserResource($user->load('roleAssignments'));
+        return new AdminUserResource($user->load(['roleAssignments', 'kitchen']));
     }
 }
